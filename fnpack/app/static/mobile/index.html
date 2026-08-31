@@ -8,6 +8,10 @@
   <meta name="theme-color" content="#0b1120">
   <title>LAAP 量化交易 · 移动端</title>
   <script>
+    // API 基址注入：飞牛网关固定使用 /app/laap，Electron/本地开发可被 preload 覆盖
+    window.LAAP_API_BASE = window.LAAP_API_BASE || "/app/laap";
+  </script>
+  <script>
     // API Key 注入（api.js 读取 window.LAAP_API_KEY）
     // 优先级：已设置 > URL ?api_key=；兜底密钥已移除（后端从 .env 注入，防泄露）
     window.LAAP_API_KEY = window.LAAP_API_KEY
@@ -15,8 +19,8 @@
   </script>
   <link rel="manifest" href="/static/mobile/manifest.webmanifest">
   <!-- 必须先加载桌面基础样式(定义 CSS 变量与面板共用类)，再以 style-mobile.css 覆盖 -->
-  <link rel="stylesheet" href="/static/style.css?v=202608301200">
-  <link rel="stylesheet" href="/static/mobile/style-mobile.css?v=202608301200">
+  <link rel="stylesheet" href="/static/style.css?v=202608291910">
+  <link rel="stylesheet" href="/static/mobile/style-mobile.css?v=202608291910">
 </head>
 <body class="mobile-body">
 

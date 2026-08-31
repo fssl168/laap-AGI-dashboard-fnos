@@ -1,0 +1,40 @@
+{
+    ".url": {
+        "laap-AGI.Application": {
+            "title": "LAAP Admin",
+            "icon": "images/icon_{0}.png",
+            "type": "iframe",
+            "protocol": "http",
+            "gatewaySocket": "web.sock",
+            "gatewayPrefix": "/app/laap-AGI",
+            "url": "/app/laap-AGI/",
+            "allUsers": false,
+            "control": {
+                "accessPerm": "readonly",
+                "fullUrlPerm": "readonly",
+                "portPerm": "readonly",
+                "pathPerm": "readonly"
+            }
+        },
+        "laap-AGI.Dashboard": {
+            "title": "LAAP Dashboard",
+            "icon": "images/icon_{0}.png",
+            "type": "iframe",
+            "protocol": "http",
+            "gatewaySocket": "web.sock",
+            "gatewayPrefix": "/app/laap-AGI",
+            "url": "/app/laap-AGI/fngateway/",
+            "allUsers": false
+        },
+        "laap-AGI.Mobile": {
+            "title": "LAAP Mobile",
+            "icon": "images/icon_{0}.png",
+            "type": "iframe",
+            "protocol": "http",
+            "gatewaySocket": "web.sock",
+            "gatewayPrefix": "/app/laap-AGI",
+            "url": "/app/laap-AGI/mobile/",
+            "allUsers": false
+        }
+    }
+}

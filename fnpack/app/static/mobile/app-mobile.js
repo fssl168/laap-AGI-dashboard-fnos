@@ -12,7 +12,7 @@
   // ── Service Worker 注册（PWA：网络优先静态壳）────────
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("/static/mobile/sw.js").catch(function (e) {
+      navigator.serviceWorker.register("../static/mobile/sw.js").catch(function (e) {
         console.warn("SW 注册失败:", e);
       });
     });

@@ -29,7 +29,7 @@
                      "kline_dashboard",
                      "strategy", "backtest", "ask", "memory", "settings", "system_log"];
   // 静态资源缓存版本：改动前端资源后与 index.html/mobile/index.html 的 ?v= 同步递增
-  var ASSET_VER = "202608292000";
+  var ASSET_VER = "2026082309";
 
   // 统一：连字符→下划线（#/system-log → system_log）
   function normPanelName(h) { return h.replace(/-/g, "_"); }
@@ -71,7 +71,9 @@
     }
     if (window.LAAP_LAZY === true) {
       var s = document.createElement("script");
-      s.src = "/static/panels/" + name + ".js?v=" + ASSET_VER;
+      // 移动端页面位于 /mobile/ 下，需上溯一级到 /static/panels/；桌面/飞牛主页面直接相对
+      var panelBase = (window.__LAAP_APP_OPTS && window.__LAAP_APP_OPTS.isMobile) ? "../static/panels/" : "static/panels/";
+      s.src = panelBase + name + ".js?v=" + ASSET_VER;
       s.onload = function () {
         var p2 = panels()[name];
         if (p2 && typeof p2.mount === "function") {

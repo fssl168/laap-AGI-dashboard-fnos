@@ -1,43 +1,37 @@
-#!/bin/bash
-# LAAP AGI FPKG 卸载脚本
-set -e
-
-LOG_FILE="${TRIM_PKGVAR}/info.log"
-
-log_msg() {
-    echo "$(date '+%Y-%m-%d %H:%M:%S') [INFO] $1" >> ${LOG_FILE}
-}
-
-log_err() {
-    echo "$(date '+%Y-%m-%d %H:%M:%S') [ERROR] $1" >> ${LOG_FILE}
-}
-
-echo "=========================================="
-echo "LAAP AGI 卸载清理"
-echo "=========================================="
-
-# 停止服务
-if [ -f "${TRIM_PKGVAR}/app.pid" ]; then
-    pid=$(cat "${TRIM_PKGVAR}/app.pid")
-    if kill -0 "$pid" 2>/dev/null; then
-        log_msg "正在停止服务 (PID: $pid)..."
-        kill -TERM "$pid"
-        sleep 2
-        kill -KILL "$pid" 2>/dev/null || true
-        log_msg "服务已停止"
-    fi
-fi
-
-# 清理残留进程
-pkill -9 -f "laap_brain.api" 2>/dev/null || true
-pkill -9 -f "python.*laap_brain" 2>/dev/null || true
-
-# 删除符号链接
-if [ -L "/vol1/@appcenter/laap/laap-AGI" ]; then
-    rm -f "/vol1/@appcenter/laap/laap-AGI"
-    log_msg "符号链接已删除"
-fi
-
-echo ""
-echo "[完成] LAAP AGI 已卸载"
-echo "注意：源码目录 ${TRIM_APPDEST}/../laap-AGI 保留在系统中"
+[
+    {
+        "stepTitle": "确认卸载",
+        "items": [
+            {
+                "type": "tips",
+                "helpText": "您即将卸载 LAAP AGI 应用。请选择如何处理应用数据："
+            },
+            {
+                "type": "radio",
+                "field": "wizard_data_action",
+                "label": "数据保留选项",
+                "initValue": "keep",
+                "options": [
+                    {
+                        "label": "保留数据（推荐）- 将来重新安装时可恢复",
+                        "value": "keep"
+                    },
+                    {
+                        "label": "删除所有数据 - 此操作不可恢复！",
+                        "value": "delete"
+                    }
+                ],
+                "rules": [
+                    {
+                        "required": true,
+                        "message": "请选择数据保留选项"
+                    }
+                ]
+            },
+            {
+                "type": "tips",
+                "helpText": "<strong>警告：</strong> 选择删除数据后，LAAP AGI 所有配置和数据将永久丢失，无法恢复。"
+            }
+        ]
+    }
+]

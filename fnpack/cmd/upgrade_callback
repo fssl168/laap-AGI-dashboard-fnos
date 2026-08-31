@@ -1,0 +1,23 @@
+#!/bin/bash
+
+### This script is called after the user upgrades the application.
+
+LOG_FILE="${TRIM_PKGVAR}/info.log"
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [INFO] $1" >> ${LOG_FILE}
+}
+
+log_msg "应用升级完成，正在重新启动服务..."
+
+# 清理残留 socket
+if [ -n "${TRIM_APPDEST}" ]; then
+    rm -f "${TRIM_APPDEST}/web.sock"
+fi
+
+# 重新启动
+if [ -f "${TRIM_APPDEST}/cmd/main" ]; then
+    bash "${TRIM_APPDEST}/cmd/main" start >> ${LOG_FILE} 2>&1 || true
+fi
+
+exit 0

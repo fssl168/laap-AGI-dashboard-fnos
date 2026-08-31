@@ -8,3 +8,6 @@ fnpack/*.PNG
 .venv/
 __pycache__/
 *.pyc
+
+# fnpack build tool binaries
+fnpack/fnpack-*

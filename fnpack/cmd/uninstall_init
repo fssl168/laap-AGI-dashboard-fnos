@@ -1,0 +1,31 @@
+#!/bin/bash
+
+### This script is called before the user uninstalls the application.
+
+LOG_FILE="${TRIM_PKGVAR}/info.log"
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [INFO] $1" >> ${LOG_FILE}
+}
+
+# 1. 停止服务（优先使用 cmd/main）
+if [ -f "${TRIM_APPDEST}/cmd/main" ]; then
+    bash "${TRIM_APPDEST}/cmd/main" stop >> ${LOG_FILE} 2>&1 || true
+fi
+
+# 2. 兜底清理属于本应用所有可能目录的残留进程
+pkill -9 -f "laap_brain.api" 2>/dev/null || true
+pkill -9 -f "python.*laap_brain" 2>/dev/null || true
+pkill -9 -f "${TRIM_PKGVAR}" 2>/dev/null || true
+
+SHARE_PATH="${TRIM_DATA_SHARE_PATHS%%:*}"
+if [ -n "${SHARE_PATH}" ]; then
+    pkill -9 -f "${SHARE_PATH}" 2>/dev/null || true
+fi
+
+# 3. 删除符号链接
+if [ -L "/vol1/@appcenter/laap/laap-AGI" ]; then
+    rm -f "/vol1/@appcenter/laap/laap-AGI" 2>/dev/null || true
+fi
+
+exit 0

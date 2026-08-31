@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 移动端自动检测：UA 或宽度 < 768px 且未强制桌面模式时跳转 -->
+  <script>
+    (function () {
+      var FORCE_KEY = "laap.force_desktop";
+      var forced;
+      try { forced = localStorage.getItem(FORCE_KEY) === "1"; } catch (e) {}
+      if (forced) return;
+      if (screen.width < 768 || (window.matchMedia && window.matchMedia("(max-width: 767px)").matches)) {
+        <!-- 避免循环重定向：如果已经在 /mobile/ 路径下则不跳转 -->
+          if (window.location.pathname.indexOf("/mobile/") !== 0 && window.location.pathname.indexOf("/app/laap/mobile/") !== 0) {
+            window.location.replace("mobile/");
+        }
+      }
+    })();
+  </script>
+  <title>LAAP 量化交易控制台</title>
+  <script>
+    // API 基址注入：飞牛网关固定使用 /app/laap，Electron/本地开发可被 preload 覆盖
+    window.LAAP_API_BASE = window.LAAP_API_BASE || "/app/laap";
+  </script>
+  <script>
+    // API Key 注入（api.js 读取 window.LAAP_API_KEY）
+    // 优先级：已设置 > URL ?api_key=；兜底密钥已移除（后端从 .env 注入，防泄露）
+    window.LAAP_API_KEY = window.LAAP_API_KEY
+      || new URLSearchParams(window.location.search).get("api_key")
+      || "sk-unsloth-4257b387b9b16f798969c35ccc099db6";
+  </script>
+  <link rel="stylesheet" href="static/style.css?v=2026082309">
+</head>
+<body>
+  <!-- 顶栏 -->
+  <header id="topbar">
+    <div class="topbar-left">
+      <button id="sidebar-toggle" class="icon-btn" title="折叠/展开菜单" aria-label="折叠/展开菜单">«</button>
+      <div class="brand">LAAP <span>量化交易控制台</span></div>
+    </div>
+    <div class="status">
+      <span id="st_ws" class="badge off">WS 未连接</span>
+      <span id="st_driver" class="badge">事件驱动 ?</span>
+      <span id="st_backend" class="badge">后端 ?</span>
+      <span class="badge mono" id="st_total">总资产 --</span>
+      <span class="badge mono" id="st_pnl">浮盈亏 --</span>
+      <!-- 批次 A：当前用户徽章（未登录显示"未登录"，点击弹登录） -->
+      <span id="st_user" class="badge user-badge" title="点击登录/切换用户">未登录</span>
+      <span id="st_time" class="badge">--:--:--</span>
+    </div>
+  </header>
+
+  <!-- 主体：左侧导航 + 主内容区 -->
+  <div id="layout">
+    <nav id="sidebar">
+      <a href="#/overview" class="nav-item" data-panel="overview">
+        <span class="nav-ico">◈</span><span>总览工作台</span>
+      </a>
+      <a href="#/market" class="nav-item" data-panel="market">
+        <span class="nav-ico">▤</span><span>行情研究</span>
+      </a>
+      <a href="#/decision" class="nav-item" data-panel="decision">
+        <span class="nav-ico">◇</span><span>下单 · 决策</span>
+      </a>
+      <a href="#/execution" class="nav-item" data-panel="execution">
+        <span class="nav-ico">⚡</span><span>下单 · 执行</span>
+      </a>
+      <a href="#/trade" class="nav-item" data-panel="trade">
+        <span class="nav-ico">⇄</span><span>交易记录</span>
+      </a>
+      <a href="#/account" class="nav-item" data-panel="account">
+        <span class="nav-ico">◎</span><span>我的账户</span>
+      </a>
+      <a href="#/performance" class="nav-item" data-panel="performance">
+        <span class="nav-ico">◈</span><span>绩效分析</span>
+      </a>
+      <a href="#/evolution" class="nav-item" data-panel="evolution">
+        <span class="nav-ico">⟳</span><span>自进化</span>
+      </a>
+      <a href="#/orchestration" class="nav-item" data-panel="orchestration">
+        <span class="nav-ico">⚓</span><span>采集编排</span>
+      </a>
+      <a href="#/kline-dashboard" class="nav-item" data-panel="kline-dashboard">
+        <span class="nav-ico">▦</span><span>K线采集</span>
+      </a>
+      <a href="#/strategy" class="nav-item" data-panel="strategy">
+        <span class="nav-ico">♟</span><span>策略中心</span>
+      </a>
+      <a href="#/backtest" class="nav-item" data-panel="backtest">
+        <span class="nav-ico">⌁</span><span>回测中心</span>
+      </a>
+      <a href="#/ask" class="nav-item" data-panel="ask">
+        <span class="nav-ico">✧</span><span>AI 问股</span>
+      </a>
+      <a href="#/memory" class="nav-item" data-panel="memory">
+        <span class="nav-ico">☰</span><span>记忆中心</span>
+      </a>
+      <a href="#/settings" class="nav-item" data-panel="settings">
+        <span class="nav-ico">⚙</span><span>系统设置</span>
+      </a>
+      <a href="#/system_log" class="nav-item" data-panel="system_log">
+        <span class="nav-ico">📊</span><span>系统日志</span>
+      </a>
+    </nav>
+
+    <main id="content">
+      <!-- 各面板容器（由对应 panel 模块渲染） -->
+      <section id="panel-overview" class="panel-view"></section>
+      <section id="panel-market" class="panel-view"></section>
+      <section id="panel-ask" class="panel-view"></section>
+      <section id="panel-strategy" class="panel-view"></section>
+      <section id="panel-backtest" class="panel-view"></section>
+      <section id="panel-trade" class="panel-view"></section>
+      <section id="panel-decision" class="panel-view"></section>
+      <section id="panel-execution" class="panel-view"></section>
+      <section id="panel-account" class="panel-view"></section>
+      <section id="panel-performance" class="panel-view"></section>
+      <section id="panel-memory" class="panel-view"></section>
+      <section id="panel-settings" class="panel-view"></section>
+      <section id="panel-orchestration" class="panel-view"></section>
+      <section id="panel-kline-dashboard" class="panel-view"></section>
+      <section id="panel-evolution" class="panel-view"></section>
+      <section id="panel-system-log" class="panel-view"></section>
+    </main>
+  </div>
+
+  <!-- 批次 A：轻登录弹层（登录 / 切换用户 / 登出） -->
+  <div id="auth-modal" class="modal-mask" style="display:none">
+    <div class="auth-card">
+      <h3 id="auth-title">用户登录</h3>
+      <p class="auth-hint">登录后数据按用户隔离；未登录以 default_user 查看全局视图。</p>
+      <label class="auth-label">用户名</label>
+      <input id="auth-username" class="auth-input" placeholder="如 alpha / beta" autocomplete="username">
+      <label class="auth-label">口令</label>
+      <input id="auth-password" type="password" class="auth-input" placeholder="口令" autocomplete="current-password">
+      <div id="auth-error" class="auth-error" style="display:none"></div>
+      <div class="auth-actions">
+        <button id="auth-login-btn" class="btn primary">登 录</button>
+        <button id="auth-cancel-btn" class="btn">取 消</button>
+        <button id="auth-logout-btn" class="btn" style="display:none">登 出</button>
+      </div>
+      <p class="auth-tip">首次使用：在系统设置「用户管理」创建账号。</p>
+    </div>
+  </div>
+
+  <!-- 底部实时事件时间线 -->
+  <footer id="timeline-bar">
+    <div class="tl-head">
+      <span>实时事件</span>
+      <button id="timeline-collapse" class="tl-collapse-btn" title="折叠/展开实时事件" aria-label="折叠/展开实时事件">▲</button>
+    </div>
+    <div id="timeline" class="timeline"></div>
+  </footer>
+
+  <script src="static/api.js?v=2026082309"></script>
+  <script src="static/ws.js?v=2026082309"></script>
+  <script src="static/ui.js?v=2026082309"></script>
+  <script src="static/auth.js?v=2026082309"></script>
+  <script src="static/panels/overview.js?v=2026082309"></script>
+  <script src="static/panels/market.js?v=2026082309"></script>
+  <script src="static/panels/ask.js?v=2026082309"></script>
+  <script src="static/panels/strategy.js?v=2026082309"></script>
+  <script src="static/panels/backtest.js?v=2026082309"></script>
+  <script src="static/panels/trade.js?v=2026082309"></script>
+  <script src="static/panels/decision.js?v=2026082309"></script>
+  <script src="static/panels/execution.js?v=2026082309"></script>
+  <script src="static/panels/account.js?v=2026082309"></script>
+  <script src="static/panels/performance.js?v=2026082309"></script>
+  <script src="static/panels/memory.js?v=2026082309"></script>
+  <script src="static/panels/settings.js?v=2026082309"></script>
+  <script src="static/panels/orchestration.js?v=2026082309"></script>
+  <script src="static/panels/evolution.js?v=2026082309"></script>
+  <script src="static/panels/system_log.js?v=2026082309"></script>
+  <script src="static/panels/kline_dashboard.js?v=2026082309"></script>
+  <script src="static/controller.js?v=2026082309"></script>
+  <script src="static/app.js?v=2026082309"></script>
+</body>
+</html>

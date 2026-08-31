@@ -67,34 +67,34 @@
   function render(root) {
     root.innerHTML = "";
 
-    // 顶部 tab：自选股 / 政策自选 / 短线评分
+    // 顶部 tab：自选股 / 政策自选 / K线健康
     var tabBar = ui.el("div");
     tabBar.style.cssText = "display:flex;gap:6px;margin-bottom:10px;";
     var wTab = ui.el("button", "btn primary", "自选股");
     var pTab = ui.el("button", "btn", "政策自选");
-    var sTab = ui.el("button", "btn", "短线评分");
+    var kTab = ui.el("button", "btn", "K线健康");
     var wrap = ui.el("div");
     wrap.id = "market-wrap";
     tabBar.appendChild(wTab);
     tabBar.appendChild(pTab);
-    tabBar.appendChild(sTab);
+    tabBar.appendChild(kTab);
     root.appendChild(tabBar);
     root.appendChild(wrap);
 
+    function setTabs(active) {
+      wTab.className = active === "watchlist" ? "btn primary" : "btn";
+      pTab.className = active === "policy" ? "btn primary" : "btn";
+      kTab.className = active === "kline" ? "btn primary" : "btn";
+    }
+
     wTab.addEventListener("click", function () {
-      activeTab = "watchlist";
-      wTab.className = "btn primary"; pTab.className = "btn"; sTab.className = "btn";
-      loadWatchlistTab(wrap);
+      activeTab = "watchlist"; setTabs("watchlist"); loadWatchlistTab(wrap);
     });
     pTab.addEventListener("click", function () {
-      activeTab = "policy";
-      wTab.className = "btn"; pTab.className = "btn primary"; sTab.className = "btn";
-      loadPolicyTab(wrap);
+      activeTab = "policy"; setTabs("policy"); loadPolicyTab(wrap);
     });
-    sTab.addEventListener("click", function () {
-      activeTab = "short_term";
-      wTab.className = "btn"; pTab.className = "btn"; sTab.className = "btn primary";
-      loadShortTermTab(wrap);
+    kTab.addEventListener("click", function () {
+      activeTab = "kline"; setTabs("kline"); loadKlineHealthTab(wrap);
     });
 
     // 标的名缓存（dashboard/init）
@@ -114,8 +114,6 @@
       if (!wrapEl) return;
       if (activeTab === "watchlist") {
         refreshWatchlistTable(wrapEl);
-      } else if (activeTab === "short_term") {
-        // 短线评分 tab：WS tick 不实时刷新（已由定时器驱动），静默忽略
       } else {
         refreshPolicyPicksTable(wrapEl);
       }
@@ -126,6 +124,53 @@
     var h = ui.el("div", "panel-head");
     h.appendChild(ui.el("h2", null, title));
     return h;
+  }
+
+  // ════════════ ③ K 线健康 tab（B4-6）════════════
+  function loadKlineHealthTab(wrap) {
+    wrap.innerHTML = '<div class="empty">加载中…</div>';
+    api.get("/v1/quant/kline/subscriptions", null, 15000).then(function (d) {
+      wrap.innerHTML = "";
+      var items = d.items || [];
+      var p = ui.el("div", "panel");
+      p.appendChild(head("K线健康（我的标的）"));
+      var b = ui.el("div", "panel-body");
+      if (!items.length) {
+        b.innerHTML = '<div class="empty">暂无 K 线订阅——到「K线采集」添加标的</div>';
+        p.appendChild(b); wrap.appendChild(p); return;
+      }
+      // 完整性概览
+      var okCount = items.filter(function (it) { return (it.health_score || 0) >= 0.8; }).length;
+      var pct = Math.round(okCount / items.length * 100);
+      var bar = ui.el("div");
+      bar.style.cssText = "margin-bottom:10px;font-size:13px;";
+      bar.innerHTML = "健康标的: <b>" + okCount + "/" + items.length + "</b> (" + pct + "%) · " +
+        '<span class="dim">连续失败≥3 自动降级</span>';
+      b.appendChild(bar);
+      var cols = [
+        { key: "code", label: "代码", render: function (r) { return '<span class="mono">' + esc(r.code) + "</span>"; } },
+        { key: "name", label: "名称", render: function (r) { return esc(r.name || "-"); } },
+        { key: "health_score", label: "健康度", render: function (r) {
+          var s = Number(r.health_score) || 0;
+          var full = Math.round(Math.max(0, Math.min(1, s)) * 5);
+          var dots = "";
+          for (var i = 0; i < 5; i++) dots += i < full ? "●" : "○";
+          var color = s >= 0.8 ? "#16a34a" : s >= 0.5 ? "#d97706" : "#dc2626";
+          return '<span style="color:' + color + '">' + dots + " " + Math.round(s * 100) + "%</span>";
+        } },
+        { key: "last_collect_date", label: "最新日期", render: function (r) { return r.last_collect_date || "-"; } },
+        { key: "status", label: "状态", render: function (r) {
+          var m = { active: ["正常", ""], degraded: ["降级", "warn"], dead: ["失效", "red"], inactive: ["停用", "gray"] };
+          var x = m[r.status] || [r.status, "gray"];
+          return '<span class="chip ' + x[1] + '">' + esc(x[0]) + "</span>";
+        } },
+      ];
+      ui.renderTable(b, cols, items);
+      p.appendChild(b);
+      wrap.appendChild(p);
+    }).catch(function (e) {
+      wrap.innerHTML = '<div class="empty">K线健康加载失败: ' + esc(e.message) + "</div>";
+    });
   }
 
   // ════════════ ① 自选股 tab ════════════
@@ -499,102 +544,7 @@
     });
   }
 
-  // ── 短线评分 tab ───────────────────────────────────────
-  var lastShortScoreData = null;
-  var shortScoreTimer = null;
-
-  function loadShortTermTab(wrap) {
-    wrap.innerHTML = '<div class="empty">加载中…</div>';
-    if (shortScoreTimer) clearInterval(shortScoreTimer);
-    function doLoad() {
-      api.get("/v1/quant/market/morning_score", { top_n: 50 }, 20000)
-        .then(function (d) {
-          if (!wrap || !wrap.parentNode) return;
-          wrap.innerHTML = "";
-          renderShortTermBody(wrap, d);
-        })
-        .catch(function (e) {
-          if (!wrap || !wrap.parentNode) return;
-          wrap.innerHTML = '<div class="empty">短线评分加载失败: ' + esc(e.message) + "</div>";
-        });
-    }
-    doLoad();
-    // 盘中每 60s 刷新（集合竞价后持续更新）
-    shortScoreTimer = setInterval(doLoad, 60000);
-  }
-
-  function renderShortTermBody(body, data) {
-    var headerEl = ui.el("div");
-    headerEl.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;";
-    var info = ui.el("span", "dim", "开盘前短线评分（动量+量能+均线，实时价驱动，每60s刷新）");
-    var meta = ui.el("span", "dim");
-    if (data.ok) {
-      var ts = data.ts ? new Date(data.ts * 1000) : null;
-      meta.textContent = ts ? "更新于 " + ts.getHours() + ":" + String(ts.getMinutes()).padStart(2,"0")
-                           : "" + (data.total || 0) + " 只";
-    } else {
-      meta.textContent = "错误：" + (data.error || "未知");
-    }
-    headerEl.appendChild(info);
-    headerEl.appendChild(meta);
-    body.appendChild(headerEl);
-
-    if (!data.ok || !data.top || !data.top.length) {
-      body.appendChild(ui.el("div", "empty", data.error || "暂无评分数据，请稍后重试"));
-      return;
-    }
-
-    var p = ui.el("div", "panel");
-    p.appendChild(head("短线评分 Top " + data.top.length, "评分 = 动量×1.2 + 量能×2.0 + 均线多头+5 + 近新高+3"));
-    var b = ui.el("div", "panel-body");
-    var rows = data.top.map(function (s) {
-      var badge = s.score >= 10 ? '<span class="chip" style="background:#16a34a;color:#fff">强势</span>'
-                : s.score >= 6  ? '<span class="chip blue">关注</span>'
-                : '<span class="chip gray">' + s.score + '分</span>'; 
-      return {
-        rank:   '-',
-        code:   s.code,
-        name:   s.name || s.code,
-        price:  s.price,
-        pct:    s.pct,
-        ret5:   s.ret5,
-        vol:    s.vol_ratio,
-        ma:     s.ma_bull ? '✓' : '✗',
-        dist:   s.dist_hi,
-        badge:  badge,
-      };
-    });
-    ui.renderTable(b, [
-      { label: "标的", render: function (r) { return esc(r.code) + (r.name ? " <span class='chip'>" + esc(r.name) + "</span>" : ""); } },
-      { key: "price", label: "现价" },
-      { key: "pct",   label: "涨跌%",  render: function (r) {
-          var v = Number(r.pct) || 0;
-          return '<span class="' + (v >= 0 ? "green" : "red") + '">' + v.toFixed(2) + "%</span>";
-        }},
-      { key: "ret5",  label: "5日动量", render: function (r) {
-          var v = Number(r.ret5) || 0;
-          return '<span class="' + (v >= 0 ? "green" : "red") + '">' + (v >= 0 ? "+" : "") + v.toFixed(1) + "%</span>";
-        }},
-      { key: "vol",   label: "量比", render: function (r) {
-          var v = Number(r.vol) || 0;
-          return v > 1.5 ? '<span class="chip yellow">' + v.toFixed(1) + "</span>" : String(v.toFixed(1));
-        }},
-      { key: "ma",    label: "均线多头", render: function (r) {
-          return r.ma === '✓' ? '<span class="chip">✓</span>' : '<span class="chip gray">✗</span>';
-        }},
-      { key: "dist",  label: "距高点%" },
-      { key: "badge", label: "强度", render: function (r) { return r.badge; } },
-    ], rows);
-    p.appendChild(b);
-    body.appendChild(p);
-
-    // 失败标的提示
-    if (data.failed && data.failed.length) {
-      var hint = ui.el("div", "dim");
-      hint.textContent = "跳过（K线不足12日或行情缺失）： " + data.failed.join(", ");
-      body.appendChild(hint);
-    }
-  }
+  // 短线评分已迁移至采集编排面板（orchestration.js「短线评分」tab，60s 定时刷新）
 
   function renderPicksTable(body, picks, onChanged) {
     if (!picks.length) {

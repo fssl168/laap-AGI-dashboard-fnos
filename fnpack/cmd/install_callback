@@ -1,0 +1,59 @@
+#!/bin/bash
+
+### This script is called after the user installs the application.
+
+LOG_FILE="${TRIM_PKGVAR}/info.log"
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [INFO] $1" >> ${LOG_FILE}
+}
+
+log_err() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [ERROR] $1" >> ${LOG_FILE}
+}
+
+log_msg "开始执行应用安装初始化回调 (install_callback)..."
+
+# 1. 确定数据目录路径与运行用户
+LIB_TYPE="${wizard_data_library_type:-data}"
+if [ "${LIB_TYPE}" = "data" ]; then
+    DATA_LIBRARY_PATH="${TRIM_PKGVAR}"
+else
+    DATA_LIBRARY_PATH="${TRIM_DATA_SHARE_PATHS%%:*}"
+fi
+
+RUN_USER="${wizard_run_user:-package}"
+[ "${RUN_USER}" = "package" ] && RUN_USER="trim.laap" || RUN_USER="root"
+
+log_msg "初始化应用数据目录 (路径=${DATA_LIBRARY_PATH}, 运行用户=${RUN_USER})..."
+
+# 2. 预创建功能子目录并纠正数据目录属主与权限
+if [ -n "${DATA_LIBRARY_PATH}" ] && [ -d "${DATA_LIBRARY_PATH}" ]; then
+    mkdir -p "${DATA_LIBRARY_PATH}/logs" \
+             "${DATA_LIBRARY_PATH}/data" \
+             "${DATA_LIBRARY_PATH}/backup"
+
+    if id "${RUN_USER}" >/dev/null 2>&1; then
+        chown -R "${RUN_USER}" "${DATA_LIBRARY_PATH}" 2>/dev/null || true
+    fi
+
+    chmod -R u+rwX,g+rX,o+rX "${DATA_LIBRARY_PATH}" 2>/dev/null || true
+fi
+
+# 3. 清理可能残留的 Unix Socket
+if [ -n "${TRIM_APPDEST}" ]; then
+    rm -f "${TRIM_APPDEST}/web.sock"
+fi
+
+# 4. 检查 LAAP 源码仓库是否存在（运行时依赖）
+if [ -d "${TRIM_APPDEST}/../laap-AGI" ]; then
+    log_msg "检测到 LAAP 源码仓库: ${TRIM_APPDEST}/../laap-AGI"
+elif [ -d "/vol1/@appdata/trim.hermes/workspace/laap-AGI" ]; then
+    log_msg "检测到 LAAP 源码仓库: /vol1/@appdata/trim.hermes/workspace/laap-AGI"
+else
+    log_warn "未检测到 LAAP 源码仓库，请先克隆 https://github.com/fssl168/laap-AGI 后再启动服务。"
+fi
+
+log_msg "应用安装初始化回调执行完成。"
+
+exit 0

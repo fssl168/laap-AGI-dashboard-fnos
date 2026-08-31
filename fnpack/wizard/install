@@ -1,6 +1,6 @@
 [
     {
-        "stepTitle": "安装配置",
+        "stepTitle": "存储与运行配置",
         "items": [
             {
                 "type": "radio",
@@ -70,65 +70,11 @@
                         "required": true,
                         "message": "请选择网关接入模式"
                     }
-                ],
-                "helpText": "自动检测：根据访问路径自动判断；强制网关：仅允许飞牛网关访问；直连模式：仅允许直接端口访问"
-            }
-        ]
-    },
-    {
-        "stepTitle": "功能模块选择",
-        "items": [
-            {
-                "type": "checkbox",
-                "field": "wizard_modules",
-                "label": "启用功能模块",
-                "initValue": ["admin", "dashboard"],
-                "options": [
-                    {
-                        "label": "LAAP Admin（管理后台）",
-                        "value": "admin",
-                        "checked": true
-                    },
-                    {
-                        "label": "LAAP Dashboard（量化交易面板）",
-                        "value": "dashboard",
-                        "checked": true
-                    },
-                    {
-                        "label": "LAAP Mobile（移动端视图）",
-                        "value": "mobile",
-                        "checked": true
-                    }
-                ],
-                "rules": [
-                    {
-                        "required": true,
-                        "message": "请至少选择一个功能模块"
-                    }
                 ]
-            }
-        ]
-    },
-    {
-        "stepTitle": "访问路径配置",
-        "items": [
+            },
             {
-                "type": "text",
-                "field": "wizard_prefix_path",
-                "label": "网关路径前缀",
-                "initValue": "/app/laap-AGI",
-                "placeholder": "/app/laap-AGI",
-                "rules": [
-                    {
-                        "required": true,
-                        "message": "请输入网关路径前缀"
-                    },
-                    {
-                        "pattern": "^\\/app\\/",
-                        "message": "必须以 /app/ 开头"
-                    }
-                ],
-                "helpText": "飞牛统一网关路径，例如 /app/laap-AGI"
+                "type": "tips",
+                "helpText": "<strong>注意：</strong>相关配置仅限安装时选定，安装完成后请勿随意修改，否则可能引发权限异常、服务无法启动或数据丢失。"
             }
         ]
     }
