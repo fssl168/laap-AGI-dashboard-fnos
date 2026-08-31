@@ -60,7 +60,7 @@ start_gateway() {
     export LAAP_ADMIN_PORT="${ADMIN_PORT}"
 
     log_msg "正在启动网关代理 (监听 ${gw_sock})..."
-    nohup "${PYTHON}" "${SCRIPT_DIR}/gateway-serve.py" \
+    nohup "${PYTHON}" "${SCRIPT_DIR}/../gateway-serve.py" \
         > "${LAAP_ROOT}/laap-nas.log" 2>&1 &
     local gw_pid=$!
     printf "%s" "${gw_pid}" > "${GATEWAY_PID_FILE}"
