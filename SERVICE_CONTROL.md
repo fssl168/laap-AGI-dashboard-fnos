@@ -15,7 +15,7 @@
 ### 2. 后端 API 脚本（service-api.sh）
 
 ```bash
-# 使用方式
+# 使用方式（位于 fnpack/cmd/）
 bash service-api.sh status      # 检查服务状态
 bash service-api.sh start       # 启动服务
 bash service-api.sh stop        # 停止服务
@@ -35,11 +35,49 @@ bash service-api.sh logs 100    # 查看最后 100 行日志
 }
 ```
 
+### 2.5 HTTP 桥接层（admin_api.py）
+
+前端不能直接调 shell 脚本，由根目录 `admin_api.py`（Python 标准库 `http.server`，无第三方依赖）做 HTTP→subprocess 桥接：
+
+```
+admin_dashboard.html ──HTTP──► admin_api.py ──subprocess──► service-api.sh
+                                 127.0.0.1:15173
+```
+
+| HTTP 路由 | 透传命令 |
+|----------|---------|
+| `GET  /api/v1/service/status` | `bash service-api.sh status` |
+| `GET  /api/v1/service/logs?tail=N` | `bash service-api.sh logs N` |
+| `POST /api/v1/service/start` | `bash service-api.sh start` |
+| `POST /api/v1/service/stop` | `bash service-api.sh stop` |
+| `POST /api/v1/service/restart` | `bash service-api.sh restart` |
+
+启动：`python3 admin_api.py`（默认 `127.0.0.1:15173`，CORS 全开）
+
 ### 3. 状态自动刷新
 
 - 页面加载时自动检测服务状态
 - 每 30 秒自动刷新状态
 - 操作完成后立即更新 UI
+
+### 4. 远程更新功能（admin_dashboard.html「远程更新」section）
+
+| 按钮 | 功能 | API 调用 |
+|------|------|---------|
+| 🔍 **检查更新** | git fetch + 对比 HEAD，返回 changelog | POST `/api/v1/update/check` |
+| ⬇ **拉取更新** | git pull --ff-only（脏工作区自动 stash） | POST `/api/v1/update/pull` |
+| 🔼 **应用更新** | 备份 + 可选构建 + 重启服务 | POST `/api/v1/update/apply` |
+| ↩ **回滚版本** | git reset --hard HEAD~1 + 重启 | POST `/api/v1/update/rollback` |
+| 📜 **更新日志** | 查看 update.log 审计 + 备份列表 | GET `/api/v1/update/status` |
+
+透传目标：`python3 update_manager.py {check|pull|apply|rollback|status}`
+
+**审计与事件推送**：
+- `update_manager.py` 所有操作写入 `update.log`（L1-L4 分级）
+- 同步推送 `system.internal.update.{status,applied,rolledback}` 事件至 `updates/events.jsonl`
+- 主应用事件总线 tail 此文件 → WS 推送前端 → `system_log.js` 面板订阅展示
+
+**版本信息卡**：当前版本 / 远端版本 / 落后提交数 / 更新状态（页面加载后静默自动检查一次）
 
 ---
 

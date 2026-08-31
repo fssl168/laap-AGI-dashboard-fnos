@@ -8,6 +8,9 @@
 laap-AGI-dashboard-fnos/
 ├── build-fpkg.sh          # macOS/Linux 构建脚本
 ├── build-local.sh         # Windows 本地构建脚本
+├── admin_api.py            # Admin HTTP API 桥接服务器（service/update 控制）
+├── update_manager.py       # 远程更新管理器（check/pull/apply/rollback）
+├── gateway-proxy.py        # 飞牛网关路由中间件（ASGI/WSGI）
 ├── dist/                  # FPKG 产物目录
 ├── README.md              # 项目文档
 └── fnpack/
@@ -17,6 +20,7 @@ laap-AGI-dashboard-fnos/
     ├── cmd/
     │   ├── main           # 生命周期管理
     │   ├── post-install.sh # 安装后配置脚本
+    │   ├── service-api.sh # 服务启停 API 脚本（被 admin_api.py 调用）
     │   └── setup.sh       # 权限配置脚本
     ├── app/
     │   └── www/           # 前端资源（从 dashboard 同步）
@@ -76,6 +80,18 @@ os_min_version        = 0.9.26
 - **PID 管理**: `${TRIM_PKGVAR}/app.pid`
 - **日志**: `${TRIM_PKGVAR}/info.log`
 - **工作目录**: 优先使用 `${TRIM_APPDEST}/../laap-AGI`（符号链接），回退到 `/vol1/@appdata/trim.hermes/workspace/laap-AGI`
+
+### 根目录 .py 脚本
+
+| 脚本 | 用途 | 启动 |
+|------|------|------|
+| `admin_api.py` | Admin HTTP API 桥接服务器（服务控制 + 远程更新） | `python3 admin_api.py` |
+| `update_manager.py` | 远程更新管理器（check/pull/apply/rollback） | `python3 update_manager.py check` |
+| `gateway-proxy.py` | 飞牛网关路由中间件（剥离 `/app/laap-AGI` 前缀） | 由主应用 ASGI 加载 |
+
+- `admin_api.py` 默认监听 `127.0.0.1:15173`，路由前缀 `/api/v1/{service,update}/*`
+- `update_manager.py` 通过 `admin_api.py` 调用，审计日志写入 `update.log`，事件推送至 `updates/events.jsonl`
+- `gateway-proxy.py` 在 `laap_brain.api` 中以中间件形式加载，剥离飞牛网关前缀并转发 WebSocket
 
 ## 访问地址
 

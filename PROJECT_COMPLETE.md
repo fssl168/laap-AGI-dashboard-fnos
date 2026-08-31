@@ -17,6 +17,10 @@
 | `fnpack/manifest` | appname=laap-AGI, version=1.0.7, micro_app=true, install_dep_apps=python3 |
 | `fnpack/config/privilege` | run-as=package, username=trim.laap（可选 root） |
 | `fnpack/cmd/main` | PID管理 + pkill兜底 + 动态路径检测 |
+| `fnpack/cmd/service-api.sh` | 服务启停 API（status/start/stop/restart/logs），被 admin_api.py 调用 |
+| `admin_api.py` | Admin HTTP API 桥接服务器（`/api/v1/{service,update}/*`），监听 15173 |
+| `update_manager.py` | 远程更新管理器（check/pull/apply/rollback），审计 + 事件推送 |
+| `gateway-proxy.py` | 飞牛网关路由中间件（剥离 `/app/laap-AGI` 前缀，转发 WS） |
 | `fnpack/wizard/install` | 双步骤向导：存储+权限+网关模式+模块选择 |
 | `fnpack/wizard/uninstall` | 服务停止 + 符号链接清理 |
 

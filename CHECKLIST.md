@@ -32,6 +32,12 @@ platform              = x86
 - **PID 管理**: `${TRIM_PKGVAR}/app.pid`
 - **日志**: `${TRIM_PKGVAR}/info.log`
 
+### 3.5 根目录 .py 脚本（运维工具）
+- **admin_api.py**: Admin HTTP API 桥接服务器（`/api/v1/{service,update}/*`），监听 `127.0.0.1:15173`
+- **update_manager.py**: 远程更新管理器（check/pull/apply/rollback），审计日志写入 `update.log`，事件推送至 `updates/events.jsonl`
+- **gateway-proxy.py**: 飞牛网关路由中间件，剥离 `/app/laap-AGI` 前缀并转发 WebSocket
+- 调用关系：`admin_dashboard.html → admin_api.py → {service-api.sh, update_manager.py}`
+
 ### 4. www 资源
 - 从 `D:/laap-AGI/dashboard/desktop/www/` 同步
 - 包含完整的 LAAP 前端界面（index.html + static/）
@@ -79,6 +85,9 @@ scp -P 18922 dist/laap-AGI-x86-v1.0.6.fpk wolf@192.168.88.251:/tmp/
 laap-AGI-fnos/
 ├── build-fpkg.sh           # macOS/Linux 构建脚本
 ├── build-local.sh          # Windows 本地构建脚本
+├── admin_api.py             # Admin HTTP API 桥接服务器
+├── update_manager.py        # 远程更新管理器（check/pull/apply/rollback）
+├── gateway-proxy.py         # 飞牛网关路由中间件
 ├── README.md               # 项目文档
 ├── dist/                   # FPKG 产物目录
 └── fnpack/
@@ -86,7 +95,10 @@ laap-AGI-fnos/
     ├── config/
     │   └── privilege       # 权限配置
     ├── cmd/
-    │   └── main            # 生命周期管理
+    │   ├── main            # 生命周期管理
+    │   ├── post-install.sh # 安装后配置脚本
+    │   ├── service-api.sh  # 服务启停 API 脚本
+    │   └── setup.sh        # 权限配置脚本
     ├── app/
     │   └── www/            # 前端资源
     ├── wizard/
