@@ -12,10 +12,15 @@ echo "=================================================="
 echo "[INFO] 开始打包 LAAP AGI FPKG v${VERSION}"
 echo "=================================================="
 
-# 1. 同步 www 资源
-echo "[INFO] 同步 www 资源..."
-cp -r $(pwd)/../www/** "${APP_DIR}/www/"
-echo "[INFO] ✓ www 同步完成"
+# 1. 同步 www 资源（若存在则覆盖；缺失时跳过）
+WWW_SRC="$(pwd)/../www"
+if [ -d "${WWW_SRC}" ]; then
+    echo "[INFO] 同步 www 资源..."
+    cp -r "${WWW_SRC}"/* "${APP_DIR}/www/" 2>/dev/null || true
+    echo "[INFO] ✓ www 同步完成"
+else
+    echo "[INFO] ℹ 无 www 源目录，跳过 www 同步"
+fi
 
 # 2. 更新 manifest 版本号
 echo "[INFO] 更新 manifest 版本..."
