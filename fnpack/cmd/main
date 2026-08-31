@@ -126,7 +126,7 @@ start_process() {
     export LAAP_PORT="${PORT}"
     # 隐藏前端（量化控制台）端口（api.py 读取 DASHBOARD_PORT）
     export DASHBOARD_PORT="${ADMIN_PORT}"
-    # 网关直连兼容变量（gateway-proxy 状态端点使用）
+    # 网关直连兼容变量（gateway-serve.py 状态端点使用）
     export LAAP_API_PORT="${PORT}"
     export LAAP_ADMIN_PORT="${ADMIN_PORT}"
     # 绑定地址：0.0.0.0 支持网关 + 局域网直连访问
