@@ -74,8 +74,24 @@
     .feedback { padding: 12px 16px; border-radius: 8px; margin-top: 12px; font-size: 13px; display: none; }
     .feedback.show { display: block; }
     .feedback.success { background: #dcfce7; color: #16a34a; }
-    .feedback.error { background: #fee2f2; color: #dc2626; }
+    .feedback.error { background: #fee2e2; color: #dc2626; }
     .feedback.info { background: #dbeafe; color: #2563eb; }
+
+    /* 通用文本工具类（更新详情用） */
+    .mono { font-family: 'Monaco', 'Consolas', monospace; }
+    .dim { color: #94a3b8; }
+
+    /* 更新 changelog */
+    .changelog { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .cl-item { padding: 8px 10px; background: #f8fafc; border-radius: 6px; border-left: 3px solid #667eea; }
+    .cl-hash { display: inline-block; padding: 1px 6px; background: #e2e8f0; border-radius: 4px; font-size: 11px; margin-right: 6px; }
+    .cl-subject { color: #1e293b; }
+    .cl-meta { font-size: 11px; margin-left: 8px; }
+
+    /* 更新状态详情 */
+    .update-status { font-size: 13px; line-height: 1.6; }
+    .us-row { padding: 4px 0; }
+    .us-log { background: #0f172a; color: #94a3b8; padding: 12px; border-radius: 6px; font-size: 12px; max-height: 240px; overflow-y: auto; margin-top: 8px; white-space: pre-wrap; word-break: break-all; }
   </style>
 </head>
 <body>
@@ -192,6 +208,54 @@
         <div class="section" id="logSection" style="display:none;">
           <h2>服务日志</h2>
           <div class="log-panel" id="logContent">{{.LogContent}}</div>
+        </div>
+
+        <!-- 远程更新 -->
+        <div class="section">
+          <h2>远程更新</h2>
+          <div class="service-controls">
+            <button class="ctrl-btn secondary" onclick="checkUpdate()" id="btnUpdateCheck">
+              🔍 检查更新
+            </button>
+            <button class="ctrl-btn start" onclick="pullUpdate()" id="btnUpdatePull">
+              ⬇ 拉取更新
+            </button>
+            <button class="ctrl-btn restart" onclick="applyUpdate()" id="btnUpdateApply">
+              🔼 应用更新
+            </button>
+            <button class="ctrl-btn stop" onclick="rollbackUpdate()" id="btnUpdateRollback">
+              ↩ 回滚版本
+            </button>
+            <button class="ctrl-btn secondary" onclick="viewUpdateStatus()" id="btnUpdateStatus">
+              📜 更新日志
+            </button>
+          </div>
+          <div class="feedback" id="updateFeedback"></div>
+          <!-- 版本信息卡 -->
+          <div class="status-panel" style="margin-top: 12px;">
+            <div class="status-item">
+              <span class="label">当前版本</span>
+              <span class="value idle" id="curVersion">--</span>
+            </div>
+            <div class="status-item">
+              <span class="label">远端版本</span>
+              <span class="value idle" id="latestVersion">--</span>
+            </div>
+            <div class="status-item">
+              <span class="label">落后提交</span>
+              <span class="value idle" id="commitsBehind">--</span>
+            </div>
+            <div class="status-item">
+              <span class="label">更新状态</span>
+              <span class="value idle" id="updateState">未检查</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 更新详情 -->
+        <div class="section" id="updateDetailSection" style="display:none;">
+          <h2>更新详情</h2>
+          <div class="log-panel" id="updateDetailContent"></div>
         </div>
       </div>
     </main>
@@ -353,12 +417,255 @@
         section.style.display = 'none';
       }
     }
-    
+
+    // ═══════════════════════════════════════════════════════
+    // 远程更新（接入 cmd/update_manager.py）
+    // 路由: /api/v1/update/{check|pull|apply|rollback|status}
+    // ═══════════════════════════════════════════════════════
+
+    // 更新操作互斥锁（避免并发触发）
+    var updateInProgress = false;
+
+    function showUpdateFeedback(msg, type) {
+      var el = document.getElementById('updateFeedback');
+      el.textContent = msg;
+      el.className = 'feedback show ' + type;
+      if (type === 'info') {
+        // 长操作保持显示，不自动隐藏
+      } else {
+        setTimeout(function() { el.className = 'feedback'; }, 6000);
+      }
+    }
+
+    function setUpdateState(state, color) {
+      var el = document.getElementById('updateState');
+      el.textContent = state;
+      el.className = 'value ' + (color || 'idle');
+    }
+
+    function lockUpdateButtons(locked) {
+      updateInProgress = locked;
+      ['btnUpdateCheck', 'btnUpdatePull', 'btnUpdateApply', 'btnUpdateRollback', 'btnUpdateStatus']
+        .forEach(function(id) {
+          var b = document.getElementById(id);
+          if (b) b.disabled = locked;
+        });
+    }
+
+    // 检查更新
+    function checkUpdate() {
+      if (updateInProgress) return;
+      lockUpdateButtons(true);
+      setUpdateState('检查中…', 'starting');
+      showUpdateFeedback('正在检查远端版本…', 'info');
+
+      fetch(ADMIN_CONFIG.apiBase + '/api/v1/update/check', { method: 'POST' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          lockUpdateButtons(false);
+          if (d.code === 0 && d.data) {
+            var v = d.data;
+            document.getElementById('curVersion').textContent = v.current_short || v.current || '--';
+            document.getElementById('latestVersion').textContent = v.latest_short || v.latest || '--';
+            document.getElementById('commitsBehind').textContent = v.commits_behind != null ? v.commits_behind : '--';
+
+            if (v.has_update) {
+              setUpdateState('有新版本', 'error');
+              showUpdateFeedback('✓ 发现新版本：' + (v.latest_short || v.latest) + '（落后 ' + v.commits_behind + ' 个提交）', 'success');
+              renderUpdateChangelog(v.changelog || []);
+            } else {
+              setUpdateState('已是最新', 'running');
+              showUpdateFeedback('✓ 已是最新版本', 'success');
+              renderUpdateChangelog([]);
+            }
+          } else {
+            setUpdateState('检查失败', 'error');
+            showUpdateFeedback('✗ 检查失败: ' + (d.message || ''), 'error');
+          }
+        })
+        .catch(function(err) {
+          lockUpdateButtons(false);
+          setUpdateState('请求失败', 'error');
+          showUpdateFeedback('✗ 请求失败，请确认 admin 服务在线', 'error');
+        });
+    }
+
+    // 渲染 changelog
+    function renderUpdateChangelog(logs) {
+      var section = document.getElementById('updateDetailSection');
+      var content = document.getElementById('updateDetailContent');
+      if (!logs.length) {
+        section.style.display = 'none';
+        return;
+      }
+      section.style.display = 'block';
+      var html = '<div class="changelog">';
+      logs.forEach(function(c) {
+        html += '<div class="cl-item">' +
+          '<span class="cl-hash mono">' + (c.hash || '') + '</span> ' +
+          '<span class="cl-subject">' + (c.subject || '') + '</span> ' +
+          '<span class="cl-meta dim">' + (c.author || '') + ' · ' + (c.date || '') + '</span>' +
+          '</div>';
+      });
+      html += '</div>';
+      content.innerHTML = html;
+    }
+
+    // 拉取更新
+    function pullUpdate() {
+      if (updateInProgress) return;
+      if (!confirm('确定要拉取远端更新吗？\n工作区如有未提交改动将被自动 stash。')) return;
+      lockUpdateButtons(true);
+      setUpdateState('拉取中…', 'starting');
+      showUpdateFeedback('正在拉取更新（git pull --ff-only）…', 'info');
+
+      fetch(ADMIN_CONFIG.apiBase + '/api/v1/update/pull', { method: 'POST' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          lockUpdateButtons(false);
+          if (d.code === 0) {
+            setUpdateState('已拉取', 'running');
+            showUpdateFeedback('✓ 拉取成功: ' + (d.data && d.data.commit_short || ''), 'success');
+            // 重新检查版本
+            setTimeout(checkUpdate, 800);
+          } else {
+            setUpdateState('拉取失败', 'error');
+            showUpdateFeedback('✗ 拉取失败: ' + (d.message || ''), 'error');
+          }
+        })
+        .catch(function(err) {
+          lockUpdateButtons(false);
+          setUpdateState('请求失败', 'error');
+          showUpdateFeedback('✗ 请求失败', 'error');
+        });
+    }
+
+    // 应用更新（备份 + 可选构建 + 重启）
+    function applyUpdate() {
+      if (updateInProgress) return;
+      if (!confirm('确定要应用更新吗？\n将执行：备份当前版本 → 构建（如配置）→ 重启服务。\n服务将短暂中断约 3-10 秒。')) return;
+      lockUpdateButtons(true);
+      setUpdateState('应用中…', 'starting');
+      showUpdateFeedback('正在应用更新（备份 + 构建 + 重启）…', 'info');
+
+      fetch(ADMIN_CONFIG.apiBase + '/api/v1/update/apply', { method: 'POST' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          lockUpdateButtons(false);
+          if (d.code === 0) {
+            setUpdateState('已应用', 'running');
+            showUpdateFeedback('✓ 应用成功，已切换至版本: ' + (d.data && d.data.version_short || ''), 'success');
+            setTimeout(checkServiceStatus, 2000);
+          } else {
+            setUpdateState('应用失败', 'error');
+            showUpdateFeedback('✗ 应用失败: ' + (d.message || '') + '\n建议执行「回滚版本」', 'error');
+          }
+        })
+        .catch(function(err) {
+          lockUpdateButtons(false);
+          setUpdateState('请求失败', 'error');
+          showUpdateFeedback('✗ 请求失败，服务可能正在重启', 'error');
+        });
+    }
+
+    // 回滚版本
+    function rollbackUpdate() {
+      if (updateInProgress) return;
+      if (!confirm('确定要回滚到上一版本吗？\n将执行 git reset --hard + 服务重启。\n当前工作区的未提交改动会丢失！')) return;
+      lockUpdateButtons(true);
+      setUpdateState('回滚中…', 'starting');
+      showUpdateFeedback('正在回滚到上一版本…', 'info');
+
+      fetch(ADMIN_CONFIG.apiBase + '/api/v1/update/rollback', { method: 'POST' })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          lockUpdateButtons(false);
+          if (d.code === 0) {
+            setUpdateState('已回滚', 'running');
+            showUpdateFeedback('✓ 回滚成功，已切换至版本: ' + (d.data && d.data.version_short || ''), 'success');
+            setTimeout(checkServiceStatus, 2000);
+            setTimeout(checkUpdate, 1500);
+          } else {
+            setUpdateState('回滚失败', 'error');
+            showUpdateFeedback('✗ 回滚失败: ' + (d.message || ''), 'error');
+          }
+        })
+        .catch(function(err) {
+          lockUpdateButtons(false);
+          setUpdateState('请求失败', 'error');
+          showUpdateFeedback('✗ 请求失败', 'error');
+        });
+    }
+
+    // 查看更新审计日志
+    function viewUpdateStatus() {
+      var section = document.getElementById('updateDetailSection');
+      var content = document.getElementById('updateDetailContent');
+
+      if (section.style.display === 'none' || !section.dataset.updateLog) {
+        section.dataset.updateLog = '1';
+        section.style.display = 'block';
+        content.innerHTML = '<div class="dim">加载更新审计日志中…</div>';
+
+        fetch(ADMIN_CONFIG.apiBase + '/api/v1/update/status')
+          .then(function(r) { return r.json(); })
+          .then(function(d) {
+            if (d.code !== 0 || !d.data) {
+              content.innerHTML = '<div class="dim">暂无更新日志</div>';
+              return;
+            }
+            var v = d.data;
+            var html = '<div class="update-status">';
+            html += '<div class="us-row"><b>审计日志:</b> <span class="mono dim">' + (v.log_file || '--') + '</span></div>';
+            html += '<div class="us-row"><b>事件队列:</b> <span class="mono dim">' + (v.events_file || '--') + '</span></div>';
+            if (v.backups && v.backups.length) {
+              html += '<div class="us-row"><b>可用备份:</b></div><ul>';
+              v.backups.forEach(function(b) {
+                html += '<li><span class="mono">' + (b.short || b.hash) + '</span> ' +
+                  '<span class="dim">' + (b.ts_iso || '') + '</span></li>';
+              });
+              html += '</ul>';
+            }
+            if (v.log_tail && v.log_tail.length) {
+              html += '<div class="us-row" style="margin-top:8px"><b>最近 20 条审计:</b></div>';
+              html += '<pre class="us-log">';
+              v.log_tail.forEach(function(l) { html += (l || '') + '\n'; });
+              html += '</pre>';
+            }
+            html += '</div>';
+            content.innerHTML = html;
+            content.scrollTop = content.scrollHeight;
+          })
+          .catch(function(err) {
+            content.innerHTML = '<div class="dim">加载失败</div>';
+          });
+      } else {
+        // 再次点击关闭
+        section.style.display = 'none';
+        section.dataset.updateLog = '';
+      }
+    }
+
     // 页面加载时检查状态
     window.addEventListener('DOMContentLoaded', function() {
       checkServiceStatus();
       // 每30秒自动刷新状态
       setInterval(checkServiceStatus, 30000);
+      // 首次自动检查一次远端版本（静默）
+      setTimeout(function() {
+        fetch(ADMIN_CONFIG.apiBase + '/api/v1/update/check', { method: 'POST' })
+          .then(function(r) { return r.json(); })
+          .then(function(d) {
+            if (d.code === 0 && d.data) {
+              var v = d.data;
+              document.getElementById('curVersion').textContent = v.current_short || v.current || '--';
+              document.getElementById('latestVersion').textContent = v.latest_short || v.latest || '--';
+              document.getElementById('commitsBehind').textContent = v.commits_behind != null ? v.commits_behind : '--';
+              setUpdateState(v.has_update ? '有新版本' : '已是最新', v.has_update ? 'error' : 'running');
+            }
+          })
+          .catch(function() {});
+      }, 1500);
     });
   </script>
 </body>
