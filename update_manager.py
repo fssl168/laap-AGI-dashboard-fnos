@@ -56,7 +56,8 @@ def _detect_root():
 LAAP_ROOT = Path(os.environ.get("LAAP_ROOT") or _detect_root())
 LAAP_LOG_FILE = Path(os.environ.get("LAAP_LOG_FILE") or (LAAP_ROOT / "update.log"))
 LAAP_EVENTS_FILE = Path(os.environ.get("LAAP_EVENTS_FILE") or (LAAP_ROOT / "updates" / "events.jsonl"))
-LAAP_SERVICE_API = Path(os.environ.get("LAAP_SERVICE_API") or (Path(__file__).parent / "service-api.sh"))
+# service-api.sh 仍位于 fnpack/cmd/（.py 文件已迁移至根目录）
+LAAP_SERVICE_API = Path(os.environ.get("LAAP_SERVICE_API") or (LAAP_ROOT / "fnpack" / "cmd" / "service-api.sh"))
 LAAP_BUILD_CMD = os.environ.get("LAAP_BUILD_CMD", "").strip()
 LAAP_REMOTE = os.environ.get("LAAP_REMOTE", "origin")
 LAAP_BRANCH = os.environ.get("LAAP_BRANCH", "master")

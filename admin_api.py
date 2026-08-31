@@ -46,9 +46,10 @@ def _detect_root():
 
 
 LAAP_ROOT = Path(os.environ.get("LAAP_ROOT") or _detect_root())
-CMD_DIR = Path(__file__).resolve().parent
-SERVICE_API = CMD_DIR / "service-api.sh"
-UPDATE_MGR = CMD_DIR / "update_manager.py"
+CMD_DIR = Path(__file__).resolve().parent  # 项目根目录（本脚本所在）
+# service-api.sh 仍位于 fnpack/cmd/（未跟随 .py 迁移至根目录）
+SERVICE_API = LAAP_ROOT / "fnpack" / "cmd" / "service-api.sh"
+UPDATE_MGR = LAAP_ROOT / "update_manager.py"
 
 
 # ── 子进程调用 ──────────────────────────────────────────
