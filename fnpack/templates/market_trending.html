@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LAAP · 实时行情</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1e3a5f 0%, #0d1b2a 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 16px;
+      color: #e2e8f0;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: bold; color: #fff;
+    }
+    .header h1 { font-size: 20px; color: #fff; }
+    .header-right { display: flex; align-items: center; gap: 12px; }
+    .ws-status {
+      padding: 4px 10px; border-radius: 20px;
+      font-size: 12px; font-weight: 500;
+    }
+    .ws-status.on { background: #16a34a; color: #fff; }
+    .ws-status.off { background: #dc2626; color: #fff; }
+    .ws-status.connecting { background: #d97706; color: #fff; }
+    .refresh-btn {
+      padding: 6px 14px; border-radius: 8px; border: none;
+      background: rgba(255,255,255,0.1); color: #fff;
+      font-size: 13px; cursor: pointer; transition: background 0.2s;
+    }
+    .refresh-btn:hover { background: rgba(255,255,255,0.2); }
+
+    /* 指数概览卡片 */
+    .index-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .index-card {
+      background: rgba(30, 41, 59, 0.8);
+      border-radius: 12px; padding: 16px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .index-name { font-size: 13px; color: #94a3b8; margin-bottom: 6px; }
+    .index-value { font-size: 22px; font-weight: 600; color: #f1f5f9; }
+    .index-change { font-size: 13px; margin-top: 4px; }
+    .up { color: #4ade80; }
+    .down { color: #f87171; }
+
+    /* 涨跌幅排行 */
+    .panels-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 768px) {
+      .panels-row { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: rgba(30, 41, 59, 0.8);
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.06);
+      overflow: hidden;
+    }
+    .panel-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-size: 15px; font-weight: 600; color: #f1f5f9;
+    }
+    .panel-body { padding: 8px 0; max-height: 400px; overflow-y: auto; }
+    .stock-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 16px;
+      transition: background 0.15s;
+    }
+    .stock-row:hover { background: rgba(255,255,255,0.04); }
+    .stock-info { display: flex; align-items: center; gap: 8px; }
+    .stock-symbol { font-size: 14px; font-weight: 500; color: #e2e8f0; }
+    .stock-name { font-size: 12px; color: #64748b; }
+    .stock-price { text-align: right; }
+    .stock-price-val { font-size: 14px; font-weight: 500; color: #f1f5f9; }
+    .stock-pct {
+      font-size: 12px; padding: 2px 6px;
+      border-radius: 4px; margin-left: 8px;
+    }
+    .stock-pct.up { background: rgba(74, 222, 128, 0.15); color: #4ade80; }
+    .stock-pct.down { background: rgba(248, 113, 113, 0.15); color: #f87171; }
+
+    /* 热门板块 */
+    .sector-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      padding: 12px 16px;
+    }
+    .sector-chip {
+      background: rgba(255,255,255,0.05);
+      border-radius: 8px; padding: 10px 12px;
+      text-align: center;
+    }
+    .sector-name { font-size: 12px; color: #94a3b8; margin-bottom: 4px; }
+    .sector-pct { font-size: 15px; font-weight: 600; }
+
+    /* 空状态 */
+    .empty {
+      text-align: center; padding: 40px 20px;
+      color: #64748b; font-size: 14px;
+    }
+
+    /* 加载骨架 */
+    .skeleton {
+      background: linear-gradient(90deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.04) 100%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 6px;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="header-left">
+        <div class="logo">L</div>
+        <h1>实时行情</h1>
+      </div>
+      <div class="header-right">
+        <span class="ws-status connecting" id="wsBadge">连接中…</span>
+        <button class="refresh-btn" onclick="loadData()">刷新</button>
+      </div>
+    </div>
+
+    <!-- 指数概览 -->
+    <div class="index-grid" id="indexGrid">
+      <div class="index-card"><div class="index-name">加载中…</div></div>
+    </div>
+
+    <!-- 涨跌幅排行 -->
+    <div class="panels-row">
+      <div class="panel">
+        <div class="panel-head">涨幅榜 Top 10</div>
+        <div class="panel-body" id="gainersList">
+          <div class="empty">加载中…</div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">跌幅榜 Top 10</div>
+        <div class="panel-body" id="losersList">
+          <div class="empty">加载中…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 热门板块 -->
+    <div class="panel">
+      <div class="panel-head">热门板块</div>
+      <div class="sector-grid" id="sectorGrid">
+        <div class="empty">加载中…</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 访问配置（复用 access-config.js 检测逻辑）
+    var API_BASE = window.LAAP_API_BASE || '';
+    var WS_URL = (window.location.protocol === 'https:' ? 'wss://' : 'ws://') +
+                 window.location.host + (API_BASE || '') + '/v1/quant/events/ws';
+    var TOPICS = ["market.tick.*", "market.index.*", "sector.*"];
+    var tickMap = {};
+    var ws = null;
+    var retry = 0;
+    var heartbeatTimer = null;
+    var reconnectTimer = null;
+    var lastPong = 0;
+
+    // ── WebSocket 连接 ──
+    function connectWS() {
+      setBadge('connecting', '连接中…');
+      try { ws = new WebSocket(WS_URL); } catch (e) { scheduleReconnect(); return; }
+
+      ws.onopen = function() {
+        retry = 0; lastPong = Date.now();
+        setBadge('on', 'WS 已连接');
+        try { ws.send(JSON.stringify({ op: 'subscribe', topics: TOPICS })); } catch (e) {}
+        startHeartbeat();
+      };
+      ws.onmessage = function(m) {
+        var ev; try { ev = JSON.parse(m.data); } catch (e) { return; }
+        if (ev && ev.type === 'pong') { lastPong = Date.now(); return; }
+        handleEvent(ev);
+      };
+      ws.onclose = function() { setBadge('off', 'WS 断开·重连中'); stopHeartbeat(); scheduleReconnect(); };
+      ws.onerror = function() { try { ws.close(); } catch (e) {} };
+    }
+
+    function startHeartbeat() {
+      stopHeartbeat();
+      heartbeatTimer = setInterval(function() {
+        if (!ws || ws.readyState !== 1) return;
+        if (Date.now() - lastPong > 180000) { try { ws.close(); } catch (e) {} return; }
+        try { ws.send(JSON.stringify({ op: 'ping' })); } catch (e) {}
+      }, 15000);
+    }
+    function stopHeartbeat() { if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; } }
+
+    function scheduleReconnect() {
+      if (reconnectTimer) return;
+      var delay = Math.min(30000, 1000 * Math.pow(2, retry++));
+      reconnectTimer = setTimeout(function() { reconnectTimer = null; connectWS(); }, delay);
+    }
+
+    function setBadge(cls, text) {
+      var b = document.getElementById('wsBadge');
+      if (b) { b.className = 'ws-status ' + cls; b.textContent = text; }
+    }
+
+    // ── 事件处理 ──
+    function handleEvent(ev) {
+      if (!ev || !ev.type) return;
+      var p = ev.payload || {};
+      if (ev.type.indexOf('market.tick.') === 0) {
+        tickMap[p.symbol] = p;
+        updateStockRow(p);
+      } else if (ev.type.indexOf('market.index.') === 0) {
+        updateIndexCard(p);
+      } else if (ev.type.indexOf('sector.') === 0) {
+        updateSectorChip(p);
+      }
+    }
+
+    // ── 数据加载 ──
+    function loadData() {
+      var token = ''; try { token = localStorage.getItem('laap.auth_token') || ''; } catch (e) {}
+      var headers = {}; if (token) headers['Authorization'] = 'Bearer ' + token;
+
+      // 指数
+      fetch(API_BASE + '/v1/quant/market/indices', { headers: headers })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { renderIndices(d.items || []); })
+        .catch(function() { document.getElementById('indexGrid').innerHTML = '<div class="empty">指数加载失败</div>'; });
+
+      // 涨幅榜
+      fetch(API_BASE + '/v1/quant/market/top?direction=gainers&limit=10', { headers: headers })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { renderStockList('gainersList', d.items || [], true); })
+        .catch(function() { document.getElementById('gainersList').innerHTML = '<div class="empty">涨幅榜加载失败</div>'; });
+
+      // 跌幅榜
+      fetch(API_BASE + '/v1/quant/market/top?direction=losers&limit=10', { headers: headers })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { renderStockList('losersList', d.items || [], false); })
+        .catch(function() { document.getElementById('losersList').innerHTML = '<div class="empty">跌幅榜加载失败</div>'; });
+
+      // 板块
+      fetch(API_BASE + '/v1/quant/market/sectors', { headers: headers })
+        .then(function(r) { return r.json(); })
+        .then(function(d) { renderSectors(d.items || []); })
+        .catch(function() { document.getElementById('sectorGrid').innerHTML = '<div class="empty">板块加载失败</div>'; });
+    }
+
+    function renderIndices(items) {
+      var html = items.map(function(it) {
+        var chg = it.change_pct != null ? Number(it.change_pct) : null;
+        var cls = chg != null ? (chg > 0 ? 'up' : chg < 0 ? 'down' : '') : '';
+        var sign = chg > 0 ? '+' : '';
+        return '<div class="index-card">' +
+          '<div class="index-name">' + esc(it.name || it.symbol || '-') + '</div>' +
+          '<div class="index-value">' + (it.value != null ? Number(it.value).toFixed(2) : '-') + '</div>' +
+          (chg != null ? '<div class="index-change ' + cls + '">' + sign + chg.toFixed(2) + '%</div>' : '') +
+        '</div>';
+      }).join('');
+      document.getElementById('indexGrid').innerHTML = html || '<div class="empty">暂无指数数据</div>';
+    }
+
+    function renderStockList(elId, items, isGainer) {
+      var el = document.getElementById(elId);
+      if (!el) return;
+      if (!items.length) { el.innerHTML = '<div class="empty">暂无数据</div>'; return; }
+      el.innerHTML = items.map(function(s) {
+        var pct = s.change_pct != null ? Number(s.change_pct) : null;
+        var cls = pct != null ? (pct > 0 ? 'up' : pct < 0 ? 'down' : '') : '';
+        var sign = pct > 0 ? '+' : '';
+        return '<div class="stock-row" data-symbol="' + esc(s.symbol || '') + '">' +
+          '<div class="stock-info">' +
+            '<span class="stock-symbol">' + esc(s.symbol || '-') + '</span>' +
+            (s.name ? '<span class="stock-name">' + esc(s.name) + '</span>' : '') +
+          '</div>' +
+          '<div class="stock-price">' +
+            '<span class="stock-price-val">' + (s.price != null ? Number(s.price).toFixed(2) : '-') + '</span>' +
+            (pct != null ? '<span class="stock-pct ' + cls + '">' + sign + pct.toFixed(2) + '%</span>' : '') +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function renderSectors(items) {
+      var el = document.getElementById('sectorGrid');
+      if (!el) return;
+      if (!items.length) { el.innerHTML = '<div class="empty">暂无板块数据</div>'; return; }
+      el.innerHTML = items.map(function(s) {
+        var pct = s.change_pct != null ? Number(s.change_pct) : null;
+        var cls = pct != null ? (pct > 0 ? 'up' : pct < 0 ? 'down' : '') : '';
+        var sign = pct > 0 ? '+' : '';
+        return '<div class="sector-chip">' +
+          '<div class="sector-name">' + esc(s.name || s.sector || '-') + '</div>' +
+          (pct != null ? '<div class="sector-pct ' + cls + '">' + sign + pct.toFixed(2) + '%</div>' : '-') +
+        '</div>';
+      }).join('');
+    }
+
+    // ── WS 实时更新单个行 ──
+    function updateStockRow(tick) {
+      var row = document.querySelector('[data-symbol="' + (tick.symbol || '') + '"]');
+      if (!row) return;
+      var priceEl = row.querySelector('.stock-price-val');
+      var pctEl = row.querySelector('.stock-pct');
+      if (priceEl && tick.price != null) priceEl.textContent = Number(tick.price).toFixed(2);
+      if (pctEl && tick.change_pct != null) {
+        var v = Number(tick.change_pct);
+        pctEl.textContent = (v > 0 ? '+' : '') + v.toFixed(2) + '%';
+        pctEl.className = 'stock-pct ' + (v > 0 ? 'up' : v < 0 ? 'down' : '');
+      }
+    }
+
+    function updateIndexCard(p) {
+      var cards = document.querySelectorAll('.index-card');
+      cards.forEach(function(card) {
+        var name = card.querySelector('.index-name');
+        if (name && name.textContent === (p.name || p.symbol)) {
+          var val = card.querySelector('.index-value');
+          var chg = card.querySelector('.index-change');
+          if (val && p.value != null) val.textContent = Number(p.value).toFixed(2);
+          if (chg && p.change_pct != null) {
+            var v = Number(p.change_pct);
+            chg.textContent = (v > 0 ? '+' : '') + v.toFixed(2) + '%';
+            chg.className = 'index-change ' + (v > 0 ? 'up' : v < 0 ? 'down' : '');
+          }
+        }
+      });
+    }
+
+    function updateSectorChip(p) {
+      var chips = document.querySelectorAll('.sector-chip');
+      chips.forEach(function(chip) {
+        var name = chip.querySelector('.sector-name');
+        if (name && name.textContent === (p.name || p.sector)) {
+          var pct = chip.querySelector('.sector-pct');
+          if (pct && p.change_pct != null) {
+            var v = Number(p.change_pct);
+            pct.textContent = (v > 0 ? '+' : '') + v.toFixed(2) + '%';
+            pct.className = 'sector-pct ' + (v > 0 ? 'up' : v < 0 ? 'down' : '');
+          }
+        }
+      });
+    }
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    // ── 启动 ──
+    loadData();
+    connectWS();
+    // 每 30s 增量刷新（WS 断线时兜底）
+    setInterval(loadData, 30000);
+  </script>
+</body>
+</html>
