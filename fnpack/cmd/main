@@ -61,10 +61,23 @@ start_gateway() {
 
     log_msg "正在启动网关代理 (监听 ${gw_sock})..."
     nohup "${PYTHON}" "${SCRIPT_DIR}/../gateway-serve.py" \
-        > "${LAAP_ROOT}/laap-nas.log" 2>&1 &
+        > "${GATEWAY_LOG}" 2>&1 &
     local gw_pid=$!
     printf "%s" "${gw_pid}" > "${GATEWAY_PID_FILE}"
-    log_msg "✓ 网关代理已启动 PID=${gw_pid}"
+
+    # 等待 socket 文件创建（最多 5 秒）
+    local gw_ok=0
+    for i in $(seq 1 5); do
+        [ -S "${gw_sock}" ] && { gw_ok=1; break; }
+        sleep 1
+    done
+
+    if [ "${gw_ok}" != "1" ]; then
+        log_warn "网关代理未就绪，查看 ${GATEWAY_LOG}：$(tail -5 ${GATEWAY_LOG} 2>/dev/null)"
+        rm -f "${GATEWAY_PID_FILE}"
+    else
+        log_msg "✓ 网关代理已启动 PID=${gw_pid}, sock=${gw_sock}"
+    fi
 }
 
 stop_gateway() {

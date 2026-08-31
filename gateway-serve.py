@@ -97,6 +97,22 @@ async def handle_static(request: web.Request, path: str) -> web.Response:
     if not os.path.isfile(full):
         return web.Response(status=404, text="Not Found")
     ctype = mimetypes.guess_type(full)[0] or "application/octet-stream"
+
+    # HTML 页面注入 <base> 标签，使浏览器相对路径基于网关前缀解析
+    #（与 dsh-fnos rewriteFnGatewayHtml 行为一致）
+    if "text/html" in ctype or rel == "index.html":
+        try:
+            body = open(full, "rb").read()
+            if b"<base" not in body and b"</head>" in body:
+                # 在 </head> 前注入 base 标签
+                idx = body.index(b"</head>")
+                prefix_bytes = f'<base href="{PREFIX}/">'.encode()
+                body = body[:idx] + prefix_bytes + b"\n" + body[idx:]
+                out_headers = dict({"Content-Type": ctype})
+                return web.Response(body=body, status=200, headers=out_headers)
+        except Exception:
+            pass  # 注入失败不影响服务
+
     return web.FileResponse(full, headers={"Content-Type": ctype})
 
 

@@ -3,7 +3,7 @@
 set -e
 
 APP_NAME="laap-AGI"
-VERSION="1.0.8"
+VERSION="1.0.9"
 DIST_DIR="$(pwd)/dist"
 FNPACK_DIR="$(pwd)/fnpack"
 APP_DIR="${FNPACK_DIR}/app"

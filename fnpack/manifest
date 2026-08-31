@@ -1,5 +1,5 @@
 appname               = laap-AGI
-version               = 1.0.8
+version               = 1.0.9
 display_name          = LAAP AGI 量化交易系统
 desc                  = LAAP AGI 量化交易系统——M4 递归推理 + M2 进化调度 + 每日量化管线。<br/>两个访问入口：LAAP Admin（管理后台）、LAAP Dashboard（量化交易面板）。<br/>多模式访问：飞牛统一网关直连（http://NAS:5667/app/laap-AGI/）、直接端口访问（http://NAS:15173/）、外部反向代理。
 platform              = x86
