@@ -20,8 +20,18 @@
   </script>
   <title>LAAP 量化交易控制台</title>
   <script>
-    // API 基址注入：飞牛网关固定使用 /app/laap，Electron/本地开发可被 preload 覆盖
-    window.LAAP_API_BASE = window.LAAP_API_BASE || "/app/laap";
+    // API 基址注入：飞牛网关通过 /app/laap-AGI 前缀访问，Electron/本地开发可被 preload 覆盖
+    (function () {
+      var base = window.LAAP_API_BASE;
+      if (!base) {
+        var path = window.location.pathname;
+        var idx = path.indexOf("/app/laap-AGI");
+        base = (idx >= 0)
+          ? window.location.origin + "/app/laap-AGI"
+          : "";
+      }
+      window.LAAP_API_BASE = base;
+    })();
   </script>
   <script>
     // API Key 注入（api.js 读取 window.LAAP_API_KEY）
@@ -30,7 +40,7 @@
       || new URLSearchParams(window.location.search).get("api_key")
       || "sk-unsloth-4257b387b9b16f798969c35ccc099db6";
   </script>
-  <link rel="stylesheet" href="static/style.css?v=2026082309">
+  <link rel="stylesheet" href="static/style.css?v=2026090101">
 </head>
 <body>
   <!-- 顶栏 -->
@@ -174,6 +184,6 @@
   <script src="static/panels/system_log.js?v=2026082309"></script>
   <script src="static/panels/kline_dashboard.js?v=2026082309"></script>
   <script src="static/controller.js?v=2026082309"></script>
-  <script src="static/app.js?v=2026082309"></script>
+  <script src="static/app.js?v=2026090101"></script>
 </body>
 </html>

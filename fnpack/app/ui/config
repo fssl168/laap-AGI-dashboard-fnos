@@ -25,16 +25,6 @@
             "gatewayPrefix": "/app/laap-AGI",
             "url": "/app/laap-AGI/fngateway/",
             "allUsers": false
-        },
-        "laap-AGI.Mobile": {
-            "title": "LAAP Mobile",
-            "icon": "images/icon_{0}.png",
-            "type": "iframe",
-            "protocol": "http",
-            "gatewaySocket": "web.sock",
-            "gatewayPrefix": "/app/laap-AGI",
-            "url": "/app/laap-AGI/mobile/",
-            "allUsers": false
         }
     }
 }

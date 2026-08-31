@@ -5,6 +5,8 @@
 
 LOG_FILE="${TRIM_PKGVAR}/info.log"
 PID_FILE="${TRIM_PKGVAR}/app.pid"
+GATEWAY_PID_FILE="${TRIM_PKGVAR}/gateway.pid"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 # 根据应用数据位置选项决定路径
 LIB_TYPE="${wizard_data_library_type:-data}"
@@ -41,6 +43,47 @@ log_msg() {
 
 log_err() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') [ERROR] $1" >> ${LOG_FILE}
+}
+
+log_warn() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [WARN] $1" >> ${LOG_FILE}
+}
+
+start_gateway() {
+    local gw_sock="${TRIM_APPDEST}/web.sock"
+    [ -f "${gw_sock}" ] && rm -f "${gw_sock}"
+
+    export LAAP_SOCK_PATH="${gw_sock}"
+    export LAAP_PREFIX_PATH="/app/laap-AGI"
+    export LAAP_WWW_ROOT="${TRIM_APPDEST}"
+    export LAAP_API_PORT="${PORT}"
+    export LAAP_ADMIN_PORT="${ADMIN_PORT}"
+
+    log_msg "正在启动网关代理 (监听 ${gw_sock})..."
+    nohup "${PYTHON}" "${SCRIPT_DIR}/gateway-serve.py" \
+        > "${LAAP_ROOT}/laap-nas.log" 2>&1 &
+    local gw_pid=$!
+    printf "%s" "${gw_pid}" > "${GATEWAY_PID_FILE}"
+    log_msg "✓ 网关代理已启动 PID=${gw_pid}"
+}
+
+stop_gateway() {
+    if [ -r "${GATEWAY_PID_FILE}" ]; then
+        local pid=$(head -n 1 "${GATEWAY_PID_FILE}" | tr -d '[:space:]')
+        if check_process "${pid}"; then
+            log_msg "向网关代理 PID: ${pid} 发送 SIGTERM..."
+            kill -TERM "${pid}" 2>/dev/null || true
+            local count=0
+            while check_process "${pid}" && [ $count -lt 5 ]; do
+                sleep 1
+                count=$((count + 1))
+            done
+            check_process "${pid}" && kill -KILL "${pid}" 2>/dev/null || true
+        fi
+        rm -f "${GATEWAY_PID_FILE}"
+    fi
+    pkill -9 -f "gateway-serve.py" 2>/dev/null || true
+    [ -n "${TRIM_APPDEST}" ] && rm -f "${TRIM_APPDEST}/web.sock"
 }
 
 start_process() {
@@ -139,6 +182,9 @@ start_process() {
     log_msg "  Gateway Mode: ${LAAP_GATEWAY_MODE}"
     log_msg "  PREFIX_PATH: ${LAAP_PREFIX_PATH}"
     log_msg "  Log: ${LAAP_ROOT}/laap-nas.log"
+
+    # 启动网关代理（Unix Socket → 剥离前缀 → 反代到后端）
+    start_gateway 2>/dev/null || log_warn "网关代理启动失败（不影响后端运行）"
     return 0
 }
 
@@ -168,6 +214,9 @@ stop_process() {
     # 兜底清理
     pkill -9 -f "laap_brain.api --port ${PORT}" 2>/dev/null || true
     pkill -9 -f "python.*laap_brain" 2>/dev/null || true
+
+    # 停止网关代理
+    stop_gateway 2>/dev/null || true
 
     log_msg "服务已停止"
     return 0
