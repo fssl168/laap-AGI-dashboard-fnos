@@ -12,6 +12,10 @@ log_err() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') [ERROR] $1" >> ${LOG_FILE}
 }
 
+log_warn() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [WARN] $1" >> ${LOG_FILE}
+}
+
 log_msg "开始执行应用安装初始化回调 (install_callback)..."
 
 # 1. 确定数据目录路径与运行用户
@@ -45,13 +49,28 @@ if [ -n "${TRIM_APPDEST}" ]; then
     rm -f "${TRIM_APPDEST}/web.sock"
 fi
 
-# 4. 检查 LAAP 源码仓库是否存在（运行时依赖）
-if [ -d "${TRIM_APPDEST}/../laap-AGI" ]; then
-    log_msg "检测到 LAAP 源码仓库: ${TRIM_APPDEST}/../laap-AGI"
-elif [ -d "/vol1/@appdata/trim.hermes/workspace/laap-AGI" ]; then
-    log_msg "检测到 LAAP 源码仓库: /vol1/@appdata/trim.hermes/workspace/laap-AGI"
+# 4. 建立 LAAP 后端源码仓库引用（运行时依赖）
+#    若已知部署路径存在，则在应用目录下创建符号链接，供启动脚本解析 LAAP_ROOT。
+BACKEND_PATH="/vol1/@appdata/trim.hermes/workspace/laap-AGI"
+SYMLINK_PATH="${TRIM_APPDEST}/laap-AGI"
+
+if [ -d "${BACKEND_PATH}" ]; then
+    if [ -L "${SYMLINK_PATH}" ] || [ ! -e "${SYMLINK_PATH}" ]; then
+        ln -sfn "${BACKEND_PATH}" "${SYMLINK_PATH}" 2>/dev/null || true
+        log_msg "已创建后端引用: ${SYMLINK_PATH} -> ${BACKEND_PATH}"
+    fi
+fi
+
+# 5. 校验后端与运行环境，提前暴露问题
+if [ -f "${BACKEND_PATH}/laap_brain/api.py" ]; then
+    log_msg "检测到 LAAP 后端源码: ${BACKEND_PATH}"
+    if [ -x "${BACKEND_PATH}/.venv/bin/python" ]; then
+        log_msg "检测到 Python venv: ${BACKEND_PATH}/.venv/bin/python"
+    else
+        log_warn "未检测到 Linux Python venv，请执行: cd ${BACKEND_PATH} && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
+    fi
 else
-    log_warn "未检测到 LAAP 源码仓库，请先克隆 https://github.com/fssl168/laap-AGI 后再启动服务。"
+    log_warn "未检测到 LAAP 后端源码 (${BACKEND_PATH})。请先将后端同步到该路径，否则应用无法启动。"
 fi
 
 log_msg "应用安装初始化回调执行完成。"

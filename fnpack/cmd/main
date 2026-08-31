@@ -20,11 +20,13 @@ export DATA_LIBRARY_PATH="${DATA_LIBRARY_PATH}"
 RUN_AS="${wizard_run_user:-package}"
 [ "${RUN_AS}" = "package" ] && RUN_USER="trim.laap" || RUN_USER="root"
 
-# LAAP 项目位置（优先符号链接）
-if [ -d "${TRIM_APPDEST}/../laap-AGI" ]; then
-    LAAP_ROOT="${TRIM_APPDEST}/../laap-AGI"
+# LAAP 项目位置（优先级：包内符号链接 > 已知部署路径 > 兼容路径）
+if [ -d "${TRIM_APPDEST}/laap-AGI" ]; then
+    LAAP_ROOT="${TRIM_APPDEST}/laap-AGI"
 elif [ -d "/vol1/@appdata/trim.hermes/workspace/laap-AGI" ]; then
     LAAP_ROOT="/vol1/@appdata/trim.hermes/workspace/laap-AGI"
+elif [ -d "${TRIM_APPDEST}/../laap-AGI" ]; then
+    LAAP_ROOT="${TRIM_APPDEST}/../laap-AGI"
 else
     LAAP_ROOT="${TRIM_APPDEST}/laap-AGI"
 fi
@@ -46,60 +48,94 @@ start_process() {
         return 0
     fi
 
+    # 端口冲突防护：启动前清理可能残留的同端口实例
+    stop_process >/dev/null 2>&1 || true
+    sleep 1
+
     log_msg "正在启动 LAAP AGI 服务..."
     log_msg "  LAAP_ROOT=${LAAP_ROOT}"
-    log_msg "  PORT=${PORT}, ADMIN_PORT=${ADMIN_PORT}"
+    log_msg "  PORT=${PORT}, DASHBOARD_PORT=${ADMIN_PORT}"
     log_msg "  USER=${RUN_USER}"
 
     # 确保 laap-AGI 项目存在
     if [ ! -f "${LAAP_ROOT}/laap_brain/api.py" ]; then
         log_err "LAAP AGI 项目不存在: ${LAAP_ROOT}"
+        log_err "请先将后端同步到该路径，或在安装向导中选择正确的数据位置。"
+        return 1
+    fi
+
+    # 确保 Linux venv 存在
+    if [ ! -x "${PYTHON}" ]; then
+        log_err "Python venv 不存在: ${PYTHON}"
+        log_err "请在 NAS 上执行: cd ${LAAP_ROOT} && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt"
         return 1
     fi
 
     cd "${LAAP_ROOT}"
 
-    # 设置环境变量
+    # 设置环境变量（与 laap_brain/api.py 读取的变量名严格对齐）
     export LAAP_TRSI_ENABLED=1
     export LAAP_EVO_ENABLED=1
     export LAAP_EVO_INTERVAL=3600
     export LAAP_QUANT_DAILY=1
     export LAAP_QUANT_DAILY_INTERVAL=86400
-    
+    # 后端主 API 端口（api.py 读取 LAAP_PORT）
+    export LAAP_PORT="${PORT}"
+    # 隐藏前端（量化控制台）端口（api.py 读取 DASHBOARD_PORT）
+    export DASHBOARD_PORT="${ADMIN_PORT}"
+    # 网关直连兼容变量（gateway-proxy 状态端点使用）
+    export LAAP_API_PORT="${PORT}"
+    export LAAP_ADMIN_PORT="${ADMIN_PORT}"
+    # 绑定地址：0.0.0.0 支持网关 + 局域网直连访问
+    export LAAP_HOST="${LAAP_HOST:-0.0.0.0}"
     # 飞牛网关配置
     export LAAP_GATEWAY_MODE="${wizard_gateway_mode:-auto}"
     export LAAP_PREFIX_PATH="/app/laap-AGI"
-    
-    # 后端 API 端口
-    export LAAP_API_PORT="${PORT}"
-    # Dashboard 前端端口
-    export LAAP_ADMIN_PORT="${ADMIN_PORT}"
 
-    # 构建启动命令
-    local cmd="${PYTHON} -m laap_brain.api --port ${PORT} --admin-port ${ADMIN_PORT}"
-    
+    # 启动命令（不传 --admin-port，api.py 不识别；exec 保持 PID 稳定）
+    local cmd="${PYTHON} -m laap_brain.api --port ${PORT}"
+
     # 根据运行用户启动
-    if [ "${RUN_USER}" = "trim.laap" ] && id "${RUN_USER}" >/dev/null 2>&1; then
-        su -s /bin/bash "${RUN_USER}" -c "${cmd}" \
+    if [ "${RUN_USER}" = "trim.laap" ] && id "${RUN_USER}" >/dev/null 2>&1 \
+        && [ -w "${LAAP_ROOT}" ]; then
+        su -s /bin/bash "${RUN_USER}" -c "cd ${LAAP_ROOT} && exec ${cmd}" \
             > "${LAAP_ROOT}/laap-nas.log" 2>&1 &
     else
-        nohup bash -c "${cmd}" \
+        # trim.laap 不可用或无权写入时以当前用户（root）启动
+        if [ "${RUN_USER}" != "root" ]; then
+            log_msg "  ${RUN_USER} 不可用/无权写入，改用当前用户启动"
+        fi
+        nohup bash -c "cd ${LAAP_ROOT} && exec ${cmd}" \
             > "${LAAP_ROOT}/laap-nas.log" 2>&1 &
     fi
 
     local pid=$!
     printf "%s" "${pid}" > ${PID_FILE}
 
-    sleep 3
-    if ! check_process "${pid}"; then
+    # 等待进程存活（后端预热约 30s，进程存活即视为启动成功）
+    local alive=0
+    for i in $(seq 1 30); do
+        if ! check_process "${pid}"; then
+            alive=0
+            break
+        fi
+        alive=1
+        sleep 1
+    done
+
+    if [ "${alive}" != "1" ]; then
         log_err "服务启动失败 (PID: ${pid})"
-        log_err "请查看日志: tail -20 ${LAAP_ROOT}/laap-nas.log"
+        if [ -f "${LAAP_ROOT}/laap-nas.log" ]; then
+            log_err "--- laap-nas.log 末尾 20 行 ---"
+            tail -n 20 "${LAAP_ROOT}/laap-nas.log" >> ${LOG_FILE} 2>&1 || true
+            log_err "--- 日志结束 ---"
+        fi
         rm -f "${PID_FILE}"
         return 1
     fi
 
     log_msg "✓ 服务启动成功"
-    log_msg "  PID=${pid}, PORT=${PORT}, ADMIN_PORT=${ADMIN_PORT}"
+    log_msg "  PID=${pid}, PORT=${PORT}, DASHBOARD_PORT=${ADMIN_PORT}"
     log_msg "  Gateway Mode: ${LAAP_GATEWAY_MODE}"
     log_msg "  PREFIX_PATH: ${LAAP_PREFIX_PATH}"
     log_msg "  Log: ${LAAP_ROOT}/laap-nas.log"
