@@ -404,8 +404,9 @@
         content.textContent = '加载中...';
         
         fetch(ADMIN_CONFIG.apiBase + '/api/v1/service/logs?tail=100')
-          .then(r => r.text())
-          .then(text => {
+          .then(r => r.json())
+          .then(d => {
+            var text = (d && d.data && d.data.text) ? d.data.text : (d && d.message) || '';
             content.textContent = text || '暂无日志';
             // 滚动到底部
             content.scrollTop = content.scrollHeight;

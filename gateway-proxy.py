@@ -111,9 +111,8 @@ class GatewayMiddleware:
             await self.app(scope, receive, send)
 
     def _inject_header(self, scope, name, value):
-        """注入 HTTP 头到 ASGI scope"""
+        """注入 HTTP 头到 ASGI scope（保留原始头，仅去重同名）"""
         headers = scope.get("headers", [])
-        headers = [[name.encode(), value.encode()] + h for h in headers]
         # 去重：移除同名旧头
         headers = [[k, v] for k, v in headers if k.decode().lower() != name.lower()]
         headers.append([name.encode(), value.encode()])
