@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html><body style="background:#0b1120;color:#e2e8f0;font-family:monospace;font-size:12px">
+<h3>Decision Panel Diagnostic</h3>
+<pre id="log"></pre>
+<div id="panel-decision" style="border:1px solid #3b82f6;min-height:400px;margin-top:10px;padding:10px"></div>
+<script>
+window.LAAP_API_BASE = 'http://127.0.0.1:11546';
+window.LAAP_API_KEY = 'sk-1631337a291a5b7ac1d61d249da3806d150b1815            # 设置后所有 /v1/* 端点需携带 Authorization: Bearer <key>';
+var _log = [];
+function add(m) { _log.push(m); document.getElementById('log').textContent += m + '\n'; }
+function log() { var s = Array.from(arguments).join(' '); add(s); }
+
+// Step 1: Simulate LAAP.api.get
+function apiGet(path) {
+  return fetch(window.LAAP_API_BASE + path, {
+    headers: { 'Authorization': 'Bearer ' + window.LAAP_API_KEY }
+  }).then(function(r) { return r.json(); });
+}
+
+// Step 2: Load ui.js to get LAAP.ui
+var script = document.createElement('script');
+script.src = '/static/ui.js?v=202608241630';
+script.onload = function() {
+  log('ui.js loaded, LAAP.ui:', typeof window.LAAP.ui);
+  log('ui.el exists:', typeof window.LAAP.ui.el);
+  log('ui.renderTable exists:', typeof window.LAAP.ui.renderTable);
+  
+  // Step 3: Load decision.js
+  var s2 = document.createElement('script');
+  s2.src = '/static/panels/decision.js?v=202608259999';
+  s2.onload = function() {
+    log('decision.js loaded, mount:', typeof window.LAAP.panels.decision.mount);
+    log('decision.js loaded, panels.decision:', !!window.LAAP.panels.decision);
+    
+    // Step 4: Call mount
+    var container = document.getElementById('panel-decision');
+    log('container:', container ? 'found(id='+container.id+')' : 'NOT FOUND');
+    
+    if (window.LAAP.panels.decision && window.LAAP.panels.decision.mount) {
+      window.LAAP.panels.decision.mount(container);
+      log('mount() called');
+    } else {
+      log('ERROR: no mount function!');
+    }
+    
+    // Step 5: Check after 100ms
+    setTimeout(function() {
+      log('--- After 100ms ---');
+      log('children count:', container.children.length);
+      for (var i = 0; i < container.children.length; i++) {
+        var c = container.children[i];
+        log('  child['+i+']: tag='+c.tagName+' class="'+(c.className||'')+'" display="'+getComputedStyle(c).display+'" text="'+(c.textContent||'').substring(0,40)+'"');
+      }
+    }, 100);
+    
+    // Step 6: Check after 3s (async API done)
+    setTimeout(function() {
+      log('--- After 3s (async done) ---');
+      log('children count:', container.children.length);
+      for (var i = 0; i < container.children.length; i++) {
+        var c = container.children[i];
+        log('  child['+i+']: tag='+c.tagName+' class="'+(c.className||'')+'" display="'+getComputedStyle(c).display+'" innerHTML_len='+c.innerHTML.length+' text="'+(c.textContent||'').substring(0,40)+'"');
+      }
+      // Check panes specifically
+      var panes = container.querySelectorAll(':scope > div:not([style*="margin-bottom"])');
+      log('pane divs (excl filter):', panes.length);
+      for (var j = 0; j < panes.length; j++) {
+        log('  pane['+j+']: display="'+getComputedStyle(panes[j]).display+'" children='+panes[j].children.length+' innerHTML_len='+panes[j].innerHTML.length);
+      }
+    }, 3000);
+  };
+  s2.onerror = function() { log('decision.js LOAD ERROR'); };
+  document.head.appendChild(s2);
+};
+script.onerror = function() { log('ui.js LOAD ERROR'); };
+document.head.appendChild(script);
+</script>
+</body></html>

@@ -1,0 +1,15 @@
+{
+  "name": "LAAP 量化交易控制台",
+  "short_name": "LAAP",
+  "description": "LAAP 量化交易控制台 · PAPER TRADING 移动端",
+  "start_url": "/static/mobile/index.html",
+  "scope": "/static/mobile/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "icons": [
+    { "src": "/static/mobile/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/static/mobile/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

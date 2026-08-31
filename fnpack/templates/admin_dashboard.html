@@ -1,0 +1,365 @@
+# LAAP Admin 管理后台模板
+# 支持后端服务的启动、停止、重启控制
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LAAP Admin · 管理后台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; }
+    .admin-layout { display: flex; min-height: 100vh; }
+    
+    /* 侧边栏 */
+    .sidebar { width: 240px; background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%); color: #fff; position: fixed; height: 100vh; overflow-y: auto; }
+    .sidebar-header { padding: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; gap: 12px; }
+    .logo { width: 36px; height: 36px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: bold; }
+    .sidebar-nav { padding: 16px 0; }
+    .nav-item { display: block; padding: 12px 20px; color: #94a3b8; text-decoration: none; transition: all 0.2s; }
+    .nav-item:hover, .nav-item.active { color: #fff; background: rgba(255,255,255,0.05); border-left: 3px solid #667eea; }
+    
+    /* 主内容 */
+    .main-content { flex: 1; margin-left: 240px; }
+    .topbar { background: #fff; padding: 16px 24px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+    .topbar h1 { font-size: 20px; color: #1e293b; }
+    .user-info { display: flex; align-items: center; gap: 12px; }
+    .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+    .status-badge.running { background: #dcfce7; color: #16a34a; }
+    .status-badge.stopped { background: #fee2e2; color: #dc2626; }
+    .status-badge.starting { background: #fef3c7; color: #d97706; }
+    
+    .content-area { padding: 24px; }
+    .section { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .section h2 { font-size: 16px; color: #1e293b; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #f1f5f9; }
+    
+    /* 统计卡片 */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+    .stat-card { background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%); border-radius: 12px; padding: 20px; border: 1px solid #e2e8f0; }
+    .stat-icon { font-size: 28px; margin-bottom: 8px; }
+    .stat-value { font-size: 24px; font-weight: 600; color: #1e293b; }
+    .stat-label { font-size: 13px; color: #64748b; margin-top: 4px; }
+    
+    /* 服务状态面板 */
+    .status-panel { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+    .status-item { display: flex; flex-direction: column; gap: 6px; }
+    .status-item .label { font-size: 13px; color: #64748b; }
+    .status-item .value { font-size: 14px; font-weight: 500; }
+    .status-item .value.running { color: #16a34a; }
+    .status-item .value.error { color: #dc2626; }
+    .status-item .value.idle { color: #94a3b8; }
+    
+    /* 服务控制按钮 */
+    .service-controls { display: flex; gap: 12px; flex-wrap: wrap; }
+    .ctrl-btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; border: none; transition: all 0.2s; }
+    .ctrl-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .ctrl-btn.start { background: #16a34a; color: #fff; }
+    .ctrl-btn.start:hover:not(:disabled) { background: #15803d; }
+    .ctrl-btn.stop { background: #dc2626; color: #fff; }
+    .ctrl-btn.stop:hover:not(:disabled) { background: #b91c1c; }
+    .ctrl-btn.restart { background: #2563eb; color: #fff; }
+    .ctrl-btn.restart:hover:not(:disabled) { background: #1d4ed8; }
+    .ctrl-btn.secondary { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+    .ctrl-btn.secondary:hover:not(:disabled) { background: #e2e8f0; }
+    
+    /* 日志面板 */
+    .log-panel { background: #0f172a; color: #94a3b8; border-radius: 8px; padding: 16px; font-family: 'Monaco', 'Consolas', monospace; font-size: 12px; max-height: 300px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; }
+    .log-line { padding: 2px 0; }
+    .log-line.info { color: #60a5fa; }
+    .log-line.error { color: #f87171; }
+    .log-line.warn { color: #fbbf24; }
+    
+    /* 操作反馈 */
+    .feedback { padding: 12px 16px; border-radius: 8px; margin-top: 12px; font-size: 13px; display: none; }
+    .feedback.show { display: block; }
+    .feedback.success { background: #dcfce7; color: #16a34a; }
+    .feedback.error { background: #fee2f2; color: #dc2626; }
+    .feedback.info { background: #dbeafe; color: #2563eb; }
+  </style>
+</head>
+<body>
+  <div class="admin-layout">
+    <!-- 侧边栏 -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo">L</div>
+        <span>LAAP Admin</span>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="#overview" class="nav-item active">📊 概览</a>
+        <a href="#services" class="nav-item">🚀 服务控制</a>
+        <a href="#users" class="nav-item">👥 用户管理</a>
+        <a href="#models" class="nav-item">🤖 模型管理</a>
+        <a href="#settings" class="nav-item">⚙️ 系统设置</a>
+        <a href="#logs" class="nav-item">📋 日志查看</a>
+      </nav>
+    </aside>
+    
+    <!-- 主内容区 -->
+    <main class="main-content">
+      <header class="topbar">
+        <h1>系统概览</h1>
+        <div class="user-info">
+          <span class="status-badge running" id="serviceStatusBadge">● 运行中</span>
+          <span class="username">admin</span>
+        </div>
+      </header>
+      
+      <div class="content-area">
+        <!-- 统计卡片 -->
+        <div class="section">
+          <h2>系统统计</h2>
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-icon">🧠</div>
+              <div class="stat-value">{{.ModelCount}}</div>
+              <div class="stat-label">AI 模型</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon">👤</div>
+              <div class="stat-value">{{.UserCount}}</div>
+              <div class="stat-label">用户数</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon">📈</div>
+              <div class="stat-value">{{.StrategyCount}}</div>
+              <div class="stat-label">策略数</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-icon">💰</div>
+              <div class="stat-value">¥{{.TotalAssets}}</div>
+              <div class="stat-label">总资产</div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 服务控制 -->
+        <div class="section">
+          <h2>服务控制</h2>
+          <div class="service-controls">
+            <button class="ctrl-btn start" onclick="startService()" id="btnStart">
+              ▶ 启动服务
+            </button>
+            <button class="ctrl-btn stop" onclick="stopService()" id="btnStop">
+              ⏹ 停止服务
+            </button>
+            <button class="ctrl-btn restart" onclick="restartService()" id="btnRestart">
+              🔃 重启服务
+            </button>
+            <button class="ctrl-btn secondary" onclick="checkServiceStatus()" id="btnStatus">
+              📊 检查状态
+            </button>
+            <button class="ctrl-btn secondary" onclick="viewLogs()">
+              📋 查看日志
+            </button>
+          </div>
+          <div class="feedback" id="feedback"></div>
+        </div>
+        
+        <!-- 系统状态 -->
+        <div class="section">
+          <h2>系统状态</h2>
+          <div class="status-panel">
+            <div class="status-item">
+              <span class="label">后端服务 (API)</span>
+              <span class="value running" id="apiStatus">端口 11546 正常</span>
+            </div>
+            <div class="status-item">
+              <span class="label">前端服务 (Admin)</span>
+              <span class="value running" id="adminStatus">端口 15173 正常</span>
+            </div>
+            <div class="status-item">
+              <span class="label">WebSocket</span>
+              <span class="value running" id="wsStatus">已连接</span>
+            </div>
+            <div class="status-item">
+              <span class="label">定时任务</span>
+              <span class="value running" id="cronStatus">调度中</span>
+            </div>
+            <div class="status-item">
+              <span class="label">数据源</span>
+              <span class="value running" id="datasourceStatus">{{.DataSourceText}}</span>
+            </div>
+            <div class="status-item">
+              <span class="label">运行用户</span>
+              <span class="value idle">{{.RunUser}}</span>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 实时日志 -->
+        <div class="section" id="logSection" style="display:none;">
+          <h2>服务日志</h2>
+          <div class="log-panel" id="logContent">{{.LogContent}}</div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    var ADMIN_CONFIG = {
+      assetPath: '{{.AssetPath}}',
+      apiBase: '{{.ApiBase}}',
+      mode: '{{.Mode}}',
+      prefix: '{{.Prefix}}',
+      pidFile: '{{.PidFile}}',
+      logFile: '{{.LogFile}}'
+    };
+    
+    // 显示反馈信息
+    function showFeedback(msg, type) {
+      var el = document.getElementById('feedback');
+      el.textContent = msg;
+      el.className = 'feedback show ' + type;
+      setTimeout(function() { el.className = 'feedback'; }, 5000);
+    }
+    
+    // 更新服务状态显示
+    function updateServiceStatus(status) {
+      var badge = document.getElementById('serviceStatusBadge');
+      var btnStart = document.getElementById('btnStart');
+      var btnStop = document.getElementById('btnStop');
+      var btnRestart = document.getElementById('btnRestart');
+      
+      if (status === 'running') {
+        badge.className = 'status-badge running';
+        badge.textContent = '● 运行中';
+        btnStart.disabled = true;
+        btnStop.disabled = false;
+        btnRestart.disabled = false;
+      } else if (status === 'stopped') {
+        badge.className = 'status-badge stopped';
+        badge.textContent = '● 已停止';
+        btnStart.disabled = false;
+        btnStop.disabled = true;
+        btnRestart.disabled = true;
+      } else if (status === 'starting') {
+        badge.className = 'status-badge starting';
+        badge.textContent = '◌ 启动中...';
+        btnStart.disabled = true;
+        btnStop.disabled = true;
+        btnRestart.disabled = true;
+      }
+    }
+    
+    // 启动服务
+    function startService() {
+      showFeedback('正在启动 LAAP 服务...', 'info');
+      updateServiceStatus('starting');
+      
+      fetch(ADMIN_CONFIG.apiBase + '/api/v1/service/start', { method: 'POST' })
+        .then(r => r.json())
+        .then(d => {
+          if (d.code === 0) {
+            showFeedback('✓ 服务启动成功: ' + d.message, 'success');
+            updateServiceStatus('running');
+            setTimeout(checkServiceStatus, 2000);
+          } else {
+            showFeedback('✗ 启动失败: ' + d.message, 'error');
+            updateServiceStatus('stopped');
+          }
+        })
+        .catch(err => {
+          showFeedback('请求失败，请检查服务状态', 'error');
+          updateServiceStatus('stopped');
+        });
+    }
+    
+    // 停止服务
+    function stopService() {
+      if (!confirm('确定要停止 LAAP 服务吗？')) return;
+      showFeedback('正在停止 LAAP 服务...', 'info');
+      updateServiceStatus('starting');
+      
+      fetch(ADMIN_CONFIG.apiBase + '/api/v1/service/stop', { method: 'POST' })
+        .then(r => r.json())
+        .then(d => {
+          if (d.code === 0) {
+            showFeedback('✓ 服务已停止', 'success');
+            updateServiceStatus('stopped');
+          } else {
+            showFeedback('✗ 停止失败: ' + d.message, 'error');
+            updateServiceStatus('running');
+          }
+        })
+        .catch(err => {
+          showFeedback('请求失败', 'error');
+          updateServiceStatus('running');
+        });
+    }
+    
+    // 重启服务
+    function restartService() {
+      if (!confirm('确定要重启 LAAP 服务吗？\n服务将短暂中断约 3 秒。')) return;
+      showFeedback('正在重启 LAAP 服务...', 'info');
+      updateServiceStatus('starting');
+      
+      fetch(ADMIN_CONFIG.apiBase + '/api/v1/service/restart', { method: 'POST' })
+        .then(r => r.json())
+        .then(d => {
+          if (d.code === 0) {
+            showFeedback('✓ 服务重启成功', 'success');
+            updateServiceStatus('running');
+          } else {
+            showFeedback('✗ 重启失败: ' + d.message, 'error');
+            updateServiceStatus('stopped');
+          }
+        })
+        .catch(err => {
+          showFeedback('请求失败，服务可能已在运行', 'info');
+          updateServiceStatus('running');
+        });
+    }
+    
+    // 检查服务状态
+    function checkServiceStatus() {
+      fetch(ADMIN_CONFIG.apiBase + '/api/v1/service/status')
+        .then(r => r.json())
+        .then(d => {
+          if (d.code === 0) {
+            var status = d.data.status || 'unknown';
+            updateServiceStatus(status);
+            showFeedback('服务状态: ' + (d.data.status === 'running' ? '运行中 (PID:' + d.data.pid + ')' : d.data.status), 'info');
+          } else {
+            updateServiceStatus('stopped');
+          }
+        })
+        .catch(err => {
+          updateServiceStatus('stopped');
+        });
+    }
+    
+    // 查看日志
+    function viewLogs() {
+      var section = document.getElementById('logSection');
+      var content = document.getElementById('logContent');
+      
+      if (section.style.display === 'none') {
+        section.style.display = 'block';
+        content.textContent = '加载中...';
+        
+        fetch(ADMIN_CONFIG.apiBase + '/api/v1/service/logs?tail=100')
+          .then(r => r.text())
+          .then(text => {
+            content.textContent = text || '暂无日志';
+            // 滚动到底部
+            content.scrollTop = content.scrollHeight;
+          })
+          .catch(err => {
+            content.textContent = '无法加载日志\n路径: ' + ADMIN_CONFIG.logFile;
+          });
+      } else {
+        section.style.display = 'none';
+      }
+    }
+    
+    // 页面加载时检查状态
+    window.addEventListener('DOMContentLoaded', function() {
+      checkServiceStatus();
+      // 每30秒自动刷新状态
+      setInterval(checkServiceStatus, 30000);
+    });
+  </script>
+</body>
+</html>

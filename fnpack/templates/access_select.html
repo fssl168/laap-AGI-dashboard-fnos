@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LAAP · 多模式访问配置</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #1e3a5f 0%, #0d1b2a 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 20px;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 30px;
+      color: #fff;
+    }
+    .header h1 { font-size: 24px; margin-bottom: 8px; }
+    .header p { font-size: 14px; opacity: 0.8; }
+    .mode-cards {
+      display: grid;
+      gap: 16px;
+    }
+    .mode-card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 2px solid transparent;
+    }
+    .mode-card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.2); }
+    .mode-card.active { border-color: #667eea; background: #f8faff; }
+    .mode-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .mode-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+    .mode-gateway .mode-icon { background: #dbeafe; }
+    .mode-direct .mode-icon { background: #dcfce7; }
+    .mode-proxy .mode-icon { background: #fef3c7; }
+    .mode-title { font-size: 16px; font-weight: 600; color: #1e293b; }
+    .mode-desc { font-size: 13px; color: #64748b; margin-bottom: 12px; }
+    .mode-url {
+      background: #f1f5f9;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #475569;
+      word-break: break-all;
+    }
+    .footer {
+      text-align: center;
+      margin-top: 30px;
+      color: rgba(255,255,255,0.6);
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🌐 LAAP 访问配置</h1>
+      <p>选择您的访问方式</p>
+    </div>
+    
+    <div class="mode-cards">
+      <!-- 飞牛网关模式 -->
+      <div class="mode-card mode-gateway {{if eq .CurrentMode "gateway"}}active{{end}}"
+           onclick="selectMode('gateway')">
+        <div class="mode-header">
+          <div class="mode-icon">🔗</div>
+          <div>
+            <div class="mode-title">飞牛统一网关</div>
+          </div>
+        </div>
+        <div class="mode-desc">通过飞牛统一网关访问，支持免认证直连，推荐企业环境使用</div>
+        <div class="mode-url">http://{{.Host}}:5667/app/laap-AGI/</div>
+      </div>
+      
+      <!-- 直连端口模式 -->
+      <div class="mode-card mode-direct {{if eq .CurrentMode "direct"}}active{{end}}"
+           onclick="selectMode('direct')">
+        <div class="mode-header">
+          <div class="mode-icon">⚡</div>
+          <div>
+            <div class="mode-title">直连端口访问</div>
+          </div>
+        </div>
+        <div class="mode-desc">直接连接 LAAP 服务端口，适合内网直连或调试环境</div>
+        <div class="mode-url">http://{{.Host}}:15173/</div>
+      </div>
+      
+      <!-- 外部反代模式 -->
+      <div class="mode-card mode-proxy {{if eq .CurrentMode "proxy"}}active{{end}}"
+           onclick="selectMode('proxy')">
+        <div class="mode-header">
+          <div class="mode-icon">🔄</div>
+          <div>
+            <div class="mode-title">外部反向代理</div>
+          </div>
+        </div>
+        <div class="mode-desc">通过自定义反向代理访问，支持 nginx/caddy 等配置</div>
+        <div class="mode-url">https://{{.CustomDomain}}/laap</div>
+      </div>
+    </div>
+    
+    <div class="footer">
+      <p>LAAP AGI 量化交易系统 · 支持三种访问模式</p>
+    </div>
+  </div>
+
+  <script>
+    var currentMode = '{{.CurrentMode}}';
+    var host = '{{.Host}}';
+    
+    function selectMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll('.mode-card').forEach(function(card) {
+        card.classList.remove('active');
+      });
+      event.currentTarget.classList.add('active');
+      
+      var redirectUrls = {
+        'gateway': 'http://' + host + ':5667/app/laap-AGI/',
+        'direct': 'http://' + host + ':15173/',
+        'proxy': 'https://' + host + '/laap/'
+      };
+      
+      if (confirm('切换到' + {
+        'gateway': '飞牛统一网关',
+        'direct': '直连端口',
+        'proxy': '外部反代'
+      }[mode] + '模式？\n\n访问地址：' + redirectUrls[mode])) {
+        window.location.href = redirectUrls[mode];
+      }
+    }
+    
+    // 页面加载时自动检测模式
+    (function() {
+      var pathname = window.location.pathname;
+      if (pathname.indexOf('/app/') === 0) {
+        selectMode('gateway');
+      } else if (window.location.port === '15173' || window.location.port === '11546') {
+        selectMode('direct');
+      } else {
+        selectMode('proxy');
+      }
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b1120">
+  <title>LAAP 量化交易 · 移动端</title>
+  <script>
+    // API Key 注入（api.js 读取 window.LAAP_API_KEY）
+    // 优先级：已设置 > URL ?api_key=；兜底密钥已移除（后端从 .env 注入，防泄露）
+    window.LAAP_API_KEY = window.LAAP_API_KEY
+      || new URLSearchParams(window.location.search).get("api_key");
+  </script>
+  <link rel="manifest" href="/static/mobile/manifest.webmanifest">
+  <!-- 必须先加载桌面基础样式(定义 CSS 变量与面板共用类)，再以 style-mobile.css 覆盖 -->
+  <link rel="stylesheet" href="/static/style.css?v=202608301200">
+  <link rel="stylesheet" href="/static/mobile/style-mobile.css?v=202608301200">
+</head>
+<body class="mobile-body">
+
+  <!-- ═══ 顶栏（固定） ═══ -->
+  <header id="topbar">
+    <div class="topbar-left">
+      <button id="menu-btn" class="menu-btn" aria-label="菜单">
+        <span></span><span></span><span></span>
+      </button>
+      <div class="brand">LAAP</div>
+    </div>
+    <div class="topbar-status">
+      <span id="st_ws" class="badge off">WS</span>
+      <span id="st_total" class="badge mono">--</span>
+      <span id="st_pnl" class="badge mono">--</span>
+      <span id="st_time" class="badge">--:--</span>
+    </div>
+  </header>
+
+  <!-- ═══ 侧滑菜单 ═══ -->
+  <nav id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">LAAP <span>移动端</span></div>
+      <button id="sidebar-close" class="sidebar-close-btn" aria-label="关闭">✕</button>
+    </div>
+    <div class="sidebar-scroll">
+      <a href="#/overview"       class="nav-item" data-panel="overview">
+        <span class="nav-ico">◈</span><span>总览工作台</span>
+      </a>
+      <a href="#/market"         class="nav-item" data-panel="market">
+        <span class="nav-ico">▤</span><span>行情研究</span>
+      </a>
+      <a href="#/ask"            class="nav-item" data-panel="ask">
+        <span class="nav-ico">✧</span><span>AI 问股</span>
+      </a>
+      <a href="#/strategy"       class="nav-item" data-panel="strategy">
+        <span class="nav-ico">♟</span><span>策略中心</span>
+      </a>
+      <a href="#/backtest"       class="nav-item" data-panel="backtest">
+        <span class="nav-ico">⌁</span><span>回测中心</span>
+      </a>
+      <a href="#/trade"          class="nav-item" data-panel="trade">
+        <span class="nav-ico">⇄</span><span>交易记录</span>
+      </a>
+      <a href="#/decision"       class="nav-item" data-panel="decision">
+        <span class="nav-ico">◇</span><span>决策与信号</span>
+      </a>
+      <a href="#/execution"      class="nav-item" data-panel="execution">
+        <span class="nav-ico">⚡</span><span>执行引擎</span>
+      </a>
+      <a href="#/account"        class="nav-item" data-panel="account">
+        <span class="nav-ico">◎</span><span>账户风控</span>
+      </a>
+      <a href="#/performance"    class="nav-item" data-panel="performance">
+        <span class="nav-ico">◈</span><span>绩效分析</span>
+      </a>
+      <a href="#/memory"         class="nav-item" data-panel="memory">
+        <span class="nav-ico">☰</span><span>记忆中心</span>
+      </a>
+      <a href="#/settings"       class="nav-item" data-panel="settings">
+        <span class="nav-ico">⚙</span><span>系统设置</span>
+      </a>
+      <a href="#/orchestration"  class="nav-item" data-panel="orchestration">
+        <span class="nav-ico">⚓</span><span>采集编排</span>
+      </a>
+      <a href="#/evolution"      class="nav-item" data-panel="evolution">
+        <span class="nav-ico">⟳</span><span>自进化</span>
+      </a>
+      <a href="#/system_log"     class="nav-item" data-panel="system_log">
+        <span class="nav-ico">📊</span><span>系统日志</span>
+      </a>
+    </div>
+  </nav>
+  <div id="sidebar-mask" class="sidebar-mask"></div>
+
+  <!-- ═══ 主内容区 ═══ -->
+  <main id="content">
+    <section id="panel-overview"       class="panel-view"></section>
+    <section id="panel-market"         class="panel-view"></section>
+    <section id="panel-ask"            class="panel-view"></section>
+    <section id="panel-strategy"       class="panel-view"></section>
+    <section id="panel-backtest"       class="panel-view"></section>
+    <section id="panel-trade"          class="panel-view"></section>
+    <section id="panel-decision"       class="panel-view"></section>
+    <section id="panel-execution"      class="panel-view"></section>
+    <section id="panel-account"        class="panel-view"></section>
+    <section id="panel-performance"    class="panel-view"></section>
+    <section id="panel-memory"         class="panel-view"></section>
+    <section id="panel-settings"       class="panel-view"></section>
+    <section id="panel-orchestration"  class="panel-view"></section>
+    <section id="panel-evolution"      class="panel-view"></section>
+    <section id="panel-system-log"     class="panel-view"></section>
+  </main>
+
+  <!-- ═══ 底部实时事件时间线 ═══ -->
+  <footer id="timeline-bar">
+    <div class="tl-head">
+      <span>实时事件</span>
+      <button id="timeline-collapse" class="tl-collapse-btn">▲</button>
+    </div>
+    <div id="timeline" class="timeline"></div>
+  </footer>
+
+  <!-- ═══ 脚本：核心 + 控制器 + 移动端壳；面板脚本按需懒加载（LAAP_LAZY）═══ -->
+  <script src="/static/api.js?v=202608291900"></script>
+  <script src="/static/ws.js?v=202608291900"></script>
+  <script src="/static/ui.js?v=202608291900"></script>
+  <script src="/static/controller.js?v=202608291900"></script>
+  <script src="/static/mobile/app-mobile.js?v=202608291900"></script>
+</body>
+</html>

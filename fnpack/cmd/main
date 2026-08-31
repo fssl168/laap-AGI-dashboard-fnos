@@ -1,0 +1,184 @@
+#!/bin/bash
+# LAAP AGI FPKG 启动脚本
+# PID 管理 + pkill 兜底
+# 支持多模式访问：飞牛网关 / 直连端口 / 外部反代
+
+LOG_FILE="${TRIM_PKGVAR}/info.log"
+PID_FILE="${TRIM_PKGVAR}/app.pid"
+
+# 根据应用数据位置选项决定路径
+LIB_TYPE="${wizard_data_library_type:-data}"
+if [ "${LIB_TYPE}" = "data" ]; then
+    DATA_LIBRARY_PATH="${TRIM_PKGVAR}"
+else
+    DATA_LIBRARY_PATH="${TRIM_DATA_SHARE_PATHS%%:*}"
+fi
+
+export DATA_LIBRARY_PATH="${DATA_LIBRARY_PATH}"
+
+# 运行用户配置
+RUN_AS="${wizard_run_user:-package}"
+[ "${RUN_AS}" = "package" ] && RUN_USER="trim.laap" || RUN_USER="root"
+
+# LAAP 项目位置（优先符号链接）
+if [ -d "${TRIM_APPDEST}/../laap-AGI" ]; then
+    LAAP_ROOT="${TRIM_APPDEST}/../laap-AGI"
+elif [ -d "/vol1/@appdata/trim.hermes/workspace/laap-AGI" ]; then
+    LAAP_ROOT="/vol1/@appdata/trim.hermes/workspace/laap-AGI"
+else
+    LAAP_ROOT="${TRIM_APPDEST}/laap-AGI"
+fi
+
+PYTHON="${LAAP_ROOT}/.venv/bin/python"
+PORT=11546
+ADMIN_PORT=15173
+
+log_msg() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [INFO] $1" >> ${LOG_FILE}
+}
+
+log_err() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') [ERROR] $1" >> ${LOG_FILE}
+}
+
+start_process() {
+    if status; then
+        return 0
+    fi
+
+    log_msg "正在启动 LAAP AGI 服务..."
+    log_msg "  LAAP_ROOT=${LAAP_ROOT}"
+    log_msg "  PORT=${PORT}, ADMIN_PORT=${ADMIN_PORT}"
+    log_msg "  USER=${RUN_USER}"
+
+    # 确保 laap-AGI 项目存在
+    if [ ! -f "${LAAP_ROOT}/laap_brain/api.py" ]; then
+        log_err "LAAP AGI 项目不存在: ${LAAP_ROOT}"
+        return 1
+    fi
+
+    cd "${LAAP_ROOT}"
+
+    # 设置环境变量
+    export LAAP_TRSI_ENABLED=1
+    export LAAP_EVO_ENABLED=1
+    export LAAP_EVO_INTERVAL=3600
+    export LAAP_QUANT_DAILY=1
+    export LAAP_QUANT_DAILY_INTERVAL=86400
+    
+    # 飞牛网关配置
+    export LAAP_GATEWAY_MODE="${wizard_gateway_mode:-auto}"
+    export LAAP_PREFIX_PATH="/app/laap-AGI"
+    
+    # 后端 API 端口
+    export LAAP_API_PORT="${PORT}"
+    # Dashboard 前端端口
+    export LAAP_ADMIN_PORT="${ADMIN_PORT}"
+
+    # 构建启动命令
+    local cmd="${PYTHON} -m laap_brain.api --port ${PORT} --admin-port ${ADMIN_PORT}"
+    
+    # 根据运行用户启动
+    if [ "${RUN_USER}" = "trim.laap" ] && id "${RUN_USER}" >/dev/null 2>&1; then
+        su -s /bin/bash "${RUN_USER}" -c "${cmd}" \
+            > "${LAAP_ROOT}/laap-nas.log" 2>&1 &
+    else
+        nohup bash -c "${cmd}" \
+            > "${LAAP_ROOT}/laap-nas.log" 2>&1 &
+    fi
+
+    local pid=$!
+    printf "%s" "${pid}" > ${PID_FILE}
+
+    sleep 3
+    if ! check_process "${pid}"; then
+        log_err "服务启动失败 (PID: ${pid})"
+        log_err "请查看日志: tail -20 ${LAAP_ROOT}/laap-nas.log"
+        rm -f "${PID_FILE}"
+        return 1
+    fi
+
+    log_msg "✓ 服务启动成功"
+    log_msg "  PID=${pid}, PORT=${PORT}, ADMIN_PORT=${ADMIN_PORT}"
+    log_msg "  Gateway Mode: ${LAAP_GATEWAY_MODE}"
+    log_msg "  PREFIX_PATH: ${LAAP_PREFIX_PATH}"
+    log_msg "  Log: ${LAAP_ROOT}/laap-nas.log"
+    return 0
+}
+
+stop_process() {
+    log_msg "正在停止 LAAP AGI 服务..."
+
+    if [ -r "${PID_FILE}" ]; then
+        pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+        if check_process "${pid}"; then
+            log_msg "向主进程 PID: ${pid} 发送 SIGTERM..."
+            kill -TERM "${pid}" >> ${LOG_FILE} 2>&1
+
+            local count=0
+            while check_process "${pid}" && [ $count -lt 10 ]; do
+                sleep 1
+                count=$((count + 1))
+            done
+
+            if check_process "${pid}"; then
+                log_err "主进程未停止，发送 SIGKILL"
+                kill -KILL "${pid}" 2>/dev/null || true
+            fi
+        fi
+        rm -f "${PID_FILE}"
+    fi
+
+    # 兜底清理
+    pkill -9 -f "laap_brain.api --port ${PORT}" 2>/dev/null || true
+    pkill -9 -f "python.*laap_brain" 2>/dev/null || true
+
+    log_msg "服务已停止"
+    return 0
+}
+
+check_process() {
+    local pid=$1
+    if kill -0 "${pid}" 2>/dev/null; then
+        return 0
+    else
+        return 1
+    fi
+}
+
+status() {
+    if [ -f "${PID_FILE}" ]; then
+        pid=$(head -n 1 "${PID_FILE}" | tr -d '[:space:]')
+        if check_process "${pid}"; then
+            return 0
+        else
+            rm -f "${PID_FILE}"
+        fi
+    fi
+    return 1
+}
+
+case $1 in
+start)
+    start_process
+    ;;
+stop)
+    stop_process
+    ;;
+restart)
+    stop_process
+    sleep 2
+    start_process
+    ;;
+status)
+    if status; then
+        exit 0
+    else
+        exit 3
+    fi
+    ;;
+*)
+    echo "Usage: $0 {start|stop|restart|status}"
+    exit 1
+    ;;
+esac

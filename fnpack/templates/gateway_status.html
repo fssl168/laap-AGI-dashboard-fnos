@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LAAP · 服务状态</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #1e3a5f 0%, #0d1b2a 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 16px;
+    }
+    .card {
+      background: #fff;
+      border-radius: 20px;
+      padding: 40px 32px;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+      text-align: center;
+    }
+    .logo {
+      width: 64px;
+      height: 64px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 20px;
+      font-size: 28px;
+      color: #fff;
+      font-weight: bold;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      margin-bottom: 16px;
+    }
+    .badge-starting { background: #dbeafe; color: #2563eb; }
+    .badge-running { background: #dcfce7; color: #16a34a; }
+    .badge-stopped { background: #f1f5f9; color: #64748b; }
+    .badge-error { background: #fee2e2; color: #dc2626; }
+    h1 { font-size: 18px; color: #1e293b; margin-bottom: 8px; }
+    .desc { font-size: 14px; color: #64748b; line-height: 1.6; margin-bottom: 24px; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .stat-item {
+      background: #f8fafc;
+      padding: 12px;
+      border-radius: 12px;
+    }
+    .stat-label { font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
+    .stat-value { font-size: 16px; font-weight: 600; color: #1e293b; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 24px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: opacity 0.2s;
+    }
+    .btn:hover { opacity: 0.9; }
+    .countdown {
+      font-size: 13px;
+      color: #2563eb;
+      background: #eff6ff;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+    .details {
+      margin-top: 16px;
+      text-align: left;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    details {
+      margin-top: 10px;
+      padding: 10px;
+      background: #f8fafc;
+      border-radius: 8px;
+    }
+    summary { cursor: pointer; color: #64748b; }
+    pre {
+      margin-top: 8px;
+      padding: 10px;
+      background: #1e293b;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 11px;
+      color: #94a3b8;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">L</div>
+    <div class="badge badge-{{.StatusClass}}">{{.StatusText}}</div>
+    <h1>{{.Title}}</h1>
+    <p class="desc">{{.Description}}</p>
+    
+    {{if .ShowStats}}
+    <div class="stats">
+      <div class="stat-item">
+        <div class="stat-label">API 端口</div>
+        <div class="stat-value">{{.ApiPort}}</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">Admin 端口</div>
+        <div class="stat-value">{{.AdminPort}}</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-label">运行用户</div>
+        <div class="stat-value">{{.RunUser}}</div>
+      </div>
+    </div>
+    {{end}}
+    
+    {{if .IsStarting}}
+    <div class="countdown">
+      正在启动，<b id="countdown">{{.CountdownSeconds}}</b> 秒后自动刷新
+    </div>
+    {{end}}
+    
+    <button class="btn" onclick="location.reload()">立即刷新</button>
+    
+    {{if .LogContent}}
+    <details>
+      <summary>查看服务日志</summary>
+      <pre>{{.LogContent}}</pre>
+    </details>
+    {{end}}
+  </div>
+
+  {{if .IsStarting}}
+  <script>
+    (function() {
+      var seconds = {{.CountdownSeconds}};
+      var el = document.getElementById('countdown');
+      var timer = setInterval(function() {
+        seconds--;
+        if (el) el.textContent = seconds;
+        if (seconds <= 0) {
+          clearInterval(timer);
+          location.reload();
+        }
+      }, 1000);
+    })();
+  </script>
+  {{end}}
+</body>
+</html>

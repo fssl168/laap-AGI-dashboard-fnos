@@ -1,0 +1,23 @@
+appname               = laap-AGI
+version               = 1.0.7
+display_name          = LAAP AGI 量化交易系统
+desc                  = LAAP AGI 量化交易系统——M4 递归推理 + M2 进化调度 + 每日量化管线。<br/><br/>
+                      <strong>三个访问入口：</strong><br/>
+                      • <b>LAAP Admin</b>（管理后台）：系统配置、用户管理、模型管理<br/>
+                      • <b>LAAP Dashboard</b>（量化交易面板）：股票监控、策略回测、实盘模拟、绩效分析<br/>
+                      • <b>LAAP Mobile</b>（移动端视图）：响应式布局，支持移动端访问<br/><br/>
+                      <strong>多模式访问：</strong><br/>
+                      • 飞牛统一网关直连（推荐）：http://NAS:5667/app/laap-AGI/<br/>
+                      • 直接端口访问：http://NAS:15173/<br/>
+                      • 外部反向代理：支持自定义路径前缀
+platform              = x86
+source                = thirdparty
+install_dep_apps      = python3
+maintainer            = xiaolong
+distributor           = xiaolong
+distributor_url       = https://github.com/fssl168/laap-AGI
+micro_app             = true
+arch                  = x86_64
+os_min_version        = 0.9.26
+desktop_uidir         = ui
+desktop_applaunchname = LAAP.AGI.Application

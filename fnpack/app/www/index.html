@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 多模式访问配置：网关/直连/反代 -->
+  <script>
+    // 检测访问模式并设置对应的前缀和 API 基址
+    (function() {
+      var params = new URLSearchParams(window.location.search);
+      var forceMode = params.get('mode');
+      var forcedPrefix = params.get('prefix');
+      
+      // 默认配置
+      window.LAAP_ACCESS_MODE = forceMode || 'auto';
+      window.LAAP_PREFIX_PATH = forcedPrefix || '/app/laap-AGI';
+      window.LAAP_API_BASE = window.LAAP_API_BASE || window.LAAP_PREFIX_PATH;
+      
+      // 自动检测：根据路径判断
+      if (!forceMode && window.location.pathname.indexOf('/app/') === 0) {
+        // 飞牛网关模式：使用路径前缀
+        var pathParts = window.location.pathname.split('/');
+        // 查找 /app/xxx 结构
+        for (var i = 0; i < pathParts.length - 1; i++) {
+          if (pathParts[i] === 'app') {
+            window.LAAP_PREFIX_PATH = '/' + pathParts.slice(0, i + 2).join('/');
+            window.LAAP_API_BASE = window.LAAP_PREFIX_PATH;
+            window.LAAP_ACCESS_MODE = 'gateway';
+            break;
+          }
+        }
+      } else if (!forceMode && (window.location.port === '15173' || window.location.port === '11546')) {
+        // 直连模式：无前缀
+        window.LAAP_PREFIX_PATH = '';
+        window.LAAP_API_BASE = '/';
+        window.LAAP_ACCESS_MODE = 'direct';
+      }
+      
+      console.log('[LAAP Access Config]', {
+        mode: window.LAAP_ACCESS_MODE,
+        prefix: window.LAAP_PREFIX_PATH,
+        apiBase: window.LAAP_API_BASE
+      });
+    })();
+    
+    // 移动端自动检测：UA 或宽度 < 768px 且未强制桌面模式时跳转
+    (function () {
+      var FORCE_KEY = "laap.force_desktop";
+      var forced;
+      try { forced = localStorage.getItem(FORCE_KEY) === "1"; } catch (e) {}
+      if (forced) return;
+      if (screen.width < 768 || (window.matchMedia && window.matchMedia("(max-width: 767px)").matches)) {
+        // 避免循环重定向
+        var currentPath = window.location.pathname;
+        if (currentPath.indexOf("/mobile/") !== 0 && currentPath.indexOf("/app/laap-AGI/mobile/") !== 0) {
+          window.location.replace(window.LAAP_PREFIX_PATH ? window.LAAP_PREFIX_PATH + "/mobile/" : "/mobile/");
+        }
+      }
+    })();
+  </script>
+  <title>LAAP 量化交易控制台</title>
+  <script src="/static/access-config.js?v=202609010300"></script>
+  <script>
+    // API Key 注入（api.js 读取 window.LAAP_API_KEY）
+    window.LAAP_API_KEY = window.LAAP_API_KEY
+      || new URLSearchParams(window.location.search).get("api_key");
+  </script>
+  <link rel="stylesheet" href="/static/style.css?v=202609010300">
+</head>
+<body>
+  <!-- 顶栏 -->
+  <header id="topbar">
+    <div class="topbar-left">
+      <button id="sidebar-toggle" class="icon-btn" title="折叠/展开菜单" aria-label="折叠/展开菜单">«</button>
+      <div class="brand">LAAP <span>量化交易控制台</span></div>
+    </div>
+    <div class="status">
+      <span id="st_ws" class="badge off">WS 未连接</span>
+      <span id="st_driver" class="badge">事件驱动 ?</span>
+      <span id="st_backend" class="badge">后端 ?</span>
+      <span class="badge mono" id="st_total">总资产 --</span>
+      <span class="badge mono" id="st_pnl">浮盈亏 --</span>
+      <!-- 批次 A：当前用户徽章（未登录显示"未登录"，点击弹登录） -->
+      <span id="st_user" class="badge user-badge" title="点击登录/切换用户">未登录</span>
+      <span id="st_time" class="badge">--:--:--</span>
+    </div>
+  </header>
+
+  <!-- 主体：左侧导航 + 主内容区 -->
+  <div id="layout">

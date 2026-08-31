@@ -1,0 +1,10 @@
+# Build output
+dist/
+
+# Icon files (large binaries)
+fnpack/*.PNG
+
+# Python venv (if any)
+.venv/
+__pycache__/
+*.pyc
